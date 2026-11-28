@@ -16,6 +16,7 @@ package com.github.curiousoddman.rgxgen.visitors;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 
@@ -30,6 +31,7 @@ public class GenerationVisitorBuilder {
     private RandomGenerator aRandom;
     private Map<Integer, String> aGroupsValues;
     private RgxGenProperties aProperties;
+    private AnchorAnalysis aAnchorAnalysis;
 
 
     public GenerationVisitorBuilder(boolean generateMatching) {
@@ -51,11 +53,14 @@ public class GenerationVisitorBuilder {
         }
 
         if (aGenerateMatching) {
+            GenerationVisitor visitor;
             if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(aProperties)) {
-                return new GenerationVisitorCaseInsensitive(aRandom, aGroupsValues, aProperties);
+                visitor = new GenerationVisitorCaseInsensitive(aRandom, aGroupsValues, aProperties);
             } else {
-                return new GenerationVisitor(aRandom, aGroupsValues, aProperties);
+                visitor = new GenerationVisitor(aRandom, aGroupsValues, aProperties);
             }
+            visitor.aAnchors = aAnchorAnalysis;
+            return visitor;
         } else {
             if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(aProperties)) {
                 return new NotMatchingCaseInsensitiveGenerationVisitor(aRandom, aGroupsValues, aProperties);
@@ -63,6 +68,15 @@ public class GenerationVisitorBuilder {
                 return new NotMatchingGenerationVisitor(aRandom, aGroupsValues, aProperties);
             }
         }
+    }
+
+    /**
+     * Anchor analysis (in {@link AnchorAnalysis.Mode#GENERATION} mode) used to honour {@code ^} and {@code $}.
+     * Only used for matching values.
+     */
+    public GenerationVisitorBuilder withAnchorAnalysis(AnchorAnalysis anchorAnalysis) {
+        aAnchorAnalysis = anchorAnalysis;
+        return this;
     }
 
     public GenerationVisitorBuilder withProperties(RgxGenProperties properties) {

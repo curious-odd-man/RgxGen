@@ -55,6 +55,16 @@ public class RgxGen {
      * Analysis of {@code ^} and {@code $} with the repetition ranges of the pattern; {@code null} if there are no anchors.
      */
     private final AnchorAnalysis patternAnchorAnalysis;
+    /**
+     * Analysis of {@code ^} and {@code $} with the repetition ranges used for random generation. Created on first use.
+     */
+    private AnchorAnalysis generationAnchorAnalysis;
+
+    /**
+     * Restarts of a single generation when anchors cannot be satisfied on the chosen path (rare: back references,
+     * configured minimum repetitions).
+     */
+    private static final int ANCHOR_MAX_RESTARTS = 100;
 
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
@@ -65,12 +75,13 @@ public class RgxGen {
         DefaultTreeBuilder defaultTreeBuilder = new DefaultTreeBuilder(pattern, nodeCreator, this.properties);
         node = defaultTreeBuilder.get();
         hasLookarounds = defaultTreeBuilder.containsLookarounds();
-        if (defaultTreeBuilder.containsAnchors()) {
+        if (defaultTreeBuilder.containsAnchors() && !AnchorAnalysis.hasOnlyEdgeAnchors(node)) {
             patternAnchorAnalysis = AnchorAnalysis.analyze(node, AnchorAnalysis.Mode.PATTERN, this.properties);
             if (patternAnchorAnalysis.matchesNothing(node)) {
                 throw new PatternDoesNotMatchAnythingException("No value can satisfy the positions of ^ and $ in the pattern '" + pattern + "'");
             }
         } else {
+            // No anchors, or only `^` at the start and `$` at the end: they never restrict generation
             patternAnchorAnalysis = null;
         }
         pathGraph = PathGraphBuilder.build(node);
@@ -174,12 +185,38 @@ public class RgxGen {
     }
 
     private String generateOnce(RandomGenerator random) {
-        GenerationVisitor gv = GenerationVisitor.builder()
-                .withRandom(random)
-                .withProperties(properties)
-                .get();
-        node.visit(gv);
-        return gv.getString();
+        if (patternAnchorAnalysis == null) {
+            GenerationVisitor gv = GenerationVisitor.builder()
+                    .withRandom(random)
+                    .withProperties(properties)
+                    .get();
+            node.visit(gv);
+            return gv.getString();
+        }
+        AnchorAnalysis anchors = generationAnchorAnalysis();
+        for (int i = 0; i < ANCHOR_MAX_RESTARTS; i++) {
+            GenerationVisitor gv = GenerationVisitor.builder()
+                    .withRandom(random)
+                    .withProperties(properties)
+                    .withAnchorAnalysis(anchors)
+                    .get();
+            try {
+                node.visit(gv);
+            } catch (GenerationVisitor.DeadEndException e) {
+                continue;
+            }
+            assert gv.isAnchorStateConsistent() : "Anchor state is inconsistent with generated value '" + gv.getString() + '\'';
+            return gv.getString();
+        }
+        throw new RgxGenGenerationException("Could not generate a value satisfying ^ and $ in '" + pattern + "'. "
+                + "Check the repetition configuration (GENERATION_MINIMUM_REPETITION, INFINITE_PATTERN_REPETITION).");
+    }
+
+    private AnchorAnalysis generationAnchorAnalysis() {
+        if (generationAnchorAnalysis == null) {
+            generationAnchorAnalysis = AnchorAnalysis.analyze(node, AnchorAnalysis.Mode.GENERATION, properties);
+        }
+        return generationAnchorAnalysis;
     }
 
     /**

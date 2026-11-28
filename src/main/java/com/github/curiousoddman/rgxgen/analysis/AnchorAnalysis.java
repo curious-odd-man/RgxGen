@@ -18,6 +18,8 @@ package com.github.curiousoddman.rgxgen.analysis;
 
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.nodes.*;
+import com.github.curiousoddman.rgxgen.nodes.type.ArrayChildNode;
+import com.github.curiousoddman.rgxgen.nodes.type.SingleChildNode;
 import com.github.curiousoddman.rgxgen.util.MinMax;
 import com.github.curiousoddman.rgxgen.util.Util;
 import com.github.curiousoddman.rgxgen.visitors.NodeVisitor;
@@ -109,6 +111,50 @@ public final class AnchorAnalysis {
 
     public RepeatRange repeatRange(Repeat node) {
         return aRepeats.get(node);
+    }
+
+    /**
+     * Whether all anchors are trivially satisfied: {@code ^} only at the very beginning and {@code $} only at the very end
+     * of the pattern, as in {@code ^[a-z]+$}. Such patterns need no anchor analysis at all.
+     */
+    public static boolean hasOnlyEdgeAnchors(Node root) {
+        Node[] nodes = root instanceof Sequence sequence ? sequence.getNodes() : new Node[]{root};
+        int start = 0;
+        while (start < nodes.length && nodes[start] instanceof AnchorNode anchor && anchor.isCaret()) {
+            start++;
+        }
+        int end = nodes.length;
+        while (end > start && nodes[end - 1] instanceof AnchorNode anchor && anchor.isDollar()) {
+            end--;
+        }
+        for (int i = start; i < end; i++) {
+            if (containsAnchor(nodes[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean containsAnchor(Node node) {
+        if (node instanceof AnchorNode) {
+            return true;
+        }
+        if (node instanceof Lookaround) {
+            // Anchors inside lookarounds are verified with the lookaround, they do not affect generation
+            return false;
+        }
+        if (node instanceof ArrayChildNode arrayChildNode) {
+            for (Node child : arrayChildNode.getNodes()) {
+                if (containsAnchor(child)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (node instanceof SingleChildNode singleChildNode) {
+            return singleChildNode.getNode() != null && containsAnchor(singleChildNode.getNode());
+        }
+        return false;
     }
 
     /**

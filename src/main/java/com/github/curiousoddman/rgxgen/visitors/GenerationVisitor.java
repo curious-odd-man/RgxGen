@@ -16,6 +16,10 @@ package com.github.curiousoddman.rgxgen.visitors;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
+import com.github.curiousoddman.rgxgen.analysis.AnchorState;
+import com.github.curiousoddman.rgxgen.analysis.Transfer;
+import com.github.curiousoddman.rgxgen.analysis.TransferPowers;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.util.MinMax;
@@ -32,6 +36,29 @@ public class GenerationVisitor implements NodeVisitor {
     protected final RandomGenerator aRandom;
     protected final RgxGenProperties properties;
 
+    /**
+     * Thrown when the anchors ({@code ^}, {@code $}) cannot be satisfied anymore on the path taken.
+     * Only possible in rare cases (back references, configured minimum repetitions); generation is restarted.
+     */
+    public static final class DeadEndException extends RuntimeException {
+        public DeadEndException(String message) {
+            super(message, null, false, false);
+        }
+    }
+
+    /**
+     * Analysis of {@code ^} and {@code $}; {@code null} when the pattern has no anchors - then generation is unguided.
+     */
+    AnchorAnalysis aAnchors;
+    /**
+     * Anchor state of the value generated so far.
+     */
+    private int aState = AnchorState.S0;
+    /**
+     * States the node being visited is allowed to finish in, so that the rest of the pattern can still be generated.
+     */
+    private int aNeed = AnchorState.ALL;
+
     protected GenerationVisitor(RandomGenerator random, Map<Integer, String> groupValues, RgxGenProperties properties) {
         aRandom = random;
         aGroupValues = groupValues;
@@ -42,8 +69,51 @@ public class GenerationVisitor implements NodeVisitor {
         return new GenerationVisitorBuilder(true);
     }
 
+    /**
+     * Moves the anchor state over a leaf node. Must be called by every {@code visit} method that emits characters,
+     * including overriding methods in subclasses, before emitting them.
+     * Otherwise {@code ^} and {@code $} are not honoured.
+     *
+     * @param leaf a leaf node of the pattern
+     */
+    protected final void advanceState(Node leaf) {
+        if (aAnchors != null) {
+            advanceState(aAnchors.transferOf(leaf), leaf);
+        }
+    }
+
+    /**
+     * Moves the anchor state over a value known only at generation time (group references).
+     */
+    protected final void advanceStateForValue(String value, Node node) {
+        if (aAnchors != null) {
+            advanceState(AnchorAnalysis.valueTransfer(value), node);
+        }
+    }
+
+    private void advanceState(Transfer transfer, Node node) {
+        int out = transfer.image(aState) & aNeed;
+        if (out == 0) {
+            throw new DeadEndException("Anchors cannot be satisfied at " + node);
+        }
+        // The anchor automaton is deterministic: a leaf leads to a single state
+        aState = Integer.numberOfTrailingZeros(out);
+    }
+
+    private boolean isFeasible(Node node) {
+        return (aAnchors.transferOf(node).image(aState) & aNeed) != 0;
+    }
+
+    /**
+     * @return true, if the anchor state is consistent with the generated text. Used to detect missing {@link #advanceState(Node)} calls.
+     */
+    public boolean isAnchorStateConsistent() {
+        return aAnchors == null || AnchorState.isEmpty(aState) == aStringBuilder.isEmpty();
+    }
+
     @Override
     public void visit(SymbolSet node) {
+        advanceState(node);
         SymbolSetIndexer indexer = node.getSymbolSetIndexer();
         int idx = aRandom.nextInt(indexer.size());
         aStringBuilder.append(indexer.get(idx));
@@ -53,11 +123,26 @@ public class GenerationVisitor implements NodeVisitor {
     public void visit(Choice node) {
         Node[] nodes = node.getNodes();
         int idx = aRandom.nextInt(nodes.length);
+        if (aAnchors != null && !isFeasible(nodes[idx])) {
+            // Second draw only when the first one cannot lead to a valid value: uniform over the feasible alternatives
+            int[] feasible = new int[nodes.length];
+            int count = 0;
+            for (int i = 0; i < nodes.length; i++) {
+                if (isFeasible(nodes[i])) {
+                    feasible[count++] = i;
+                }
+            }
+            if (count == 0) {
+                throw new DeadEndException("No alternative can satisfy anchors in " + node);
+            }
+            idx = feasible[aRandom.nextInt(count)];
+        }
         nodes[idx].visit(this);
     }
 
     @Override
     public void visit(FinalSymbol node) {
+        advanceState(node);
         aStringBuilder.append(node.getValue());
     }
 
@@ -68,28 +153,65 @@ public class GenerationVisitor implements NodeVisitor {
                 minMax.min() :
                 minMax.min() + aRandom.nextInt(minMax.max() + 1 - minMax.min());
 
+        if (aAnchors == null) {
+            for (int i = 0; i < repeat; ++i) {
+                node.getNode().visit(this);
+            }
+            return;
+        }
+        TransferPowers powers = aAnchors.repeatRange(node).powers();
+        int need = aNeed;
+        if (!powers.feasible(repeat, aState, need)) {
+            repeat = powers.pickFeasible(aRandom, minMax.min(), minMax.max(), aState, need);
+            if (repeat < 0) {
+                throw new DeadEndException("No repetition count can satisfy anchors in " + node);
+            }
+        }
         for (int i = 0; i < repeat; ++i) {
+            // The remaining iterations must still be able to finish in one of the needed states
+            aNeed = powers.power(repeat - i - 1L).preImage(need);
             node.getNode().visit(this);
         }
+        aNeed = need;
     }
 
     @Override
     public void visit(Sequence node) {
-        for (Node n : node.getNodes()) {
-            n.visit(this);
+        Node[] nodes = node.getNodes();
+        if (aAnchors == null) {
+            for (Node n : nodes) {
+                n.visit(this);
+            }
+            return;
         }
+        // Right to left: the states each child may finish in, so that the following children can still be generated
+        int[] needs = new int[nodes.length];
+        int need = aNeed;
+        for (int i = nodes.length - 1; i >= 0; i--) {
+            needs[i] = need;
+            need = aAnchors.transferOf(nodes[i]).preImage(need);
+        }
+        int savedNeed = aNeed;
+        for (int i = 0; i < nodes.length; i++) {
+            aNeed = needs[i];
+            nodes[i].visit(this);
+        }
+        aNeed = savedNeed;
     }
 
     @Override
     public void visit(NotSymbol node) {
         GenerationVisitor nmgv = new NotMatchingGenerationVisitor(aRandom, aGroupValues, properties);
         node.getNode().visit(nmgv);
+        advanceStateForValue(nmgv.aStringBuilder.toString(), node);
         aStringBuilder.append(nmgv.aStringBuilder);
     }
 
     @Override
     public void visit(GroupRef node) {
-        aStringBuilder.append(aGroupValues.getOrDefault(node.getIndex(), ""));
+        String value = aGroupValues.getOrDefault(node.getIndex(), "");
+        advanceStateForValue(value, node);
+        aStringBuilder.append(value);
     }
 
     @Override
@@ -101,7 +223,7 @@ public class GenerationVisitor implements NodeVisitor {
 
     @Override
     public void visit(AnchorNode anchorNode) {
-
+        advanceState(anchorNode);
     }
 
     /**

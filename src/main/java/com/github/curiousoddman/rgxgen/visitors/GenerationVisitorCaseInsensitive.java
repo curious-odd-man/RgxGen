@@ -32,6 +32,7 @@ public class GenerationVisitorCaseInsensitive extends GenerationVisitor {
 
     @Override
     public void visit(SymbolSet node) {
+        advanceState(node);
         SymbolSetIndexer symbolSetIndexer = node.getCaseInsensitiveSymbolSetIndexer();
         int idx = aRandom.nextInt(symbolSetIndexer.size());
         aStringBuilder.append(symbolSetIndexer.get(idx));
@@ -39,6 +40,7 @@ public class GenerationVisitorCaseInsensitive extends GenerationVisitor {
 
     @Override
     public void visit(FinalSymbol node) {
+        advanceState(node);
         String original = node.getValue();
         aStringBuilder.append(Util.randomlyChangeCase(aRandom, original));
     }

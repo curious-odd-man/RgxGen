@@ -57,14 +57,12 @@ public class AssertionsOracleTests {
 
     @Nested
     class Anchors {
-        @Disabled("Enabled by PR A3: guided generation")
         @ParameterizedTest
         @EnumSource(DollarAndCaretPatterns.Optimizable.class)
         void generatedValuesMatch(DollarAndCaretPatterns.Optimizable p) {
             assertAllGeneratedMatch(RgxGen.parse(p.getPattern()), p.getPattern(), GENERATIONS, 42);
         }
 
-        @Disabled("Enabled by PR A3: guided generation")
         @ParameterizedTest
         @EnumSource(DollarAndCaretPatterns.EdgeCasesPotentialTrouble.class)
         void edgeCasesGeneratedValuesMatch(DollarAndCaretPatterns.EdgeCasesPotentialTrouble p) {
@@ -121,18 +119,40 @@ public class AssertionsOracleTests {
         /**
          * Valid patterns that the parser used to reject with "After dollar only new line is allowed!".
          */
-        @Disabled("Enabled by PR A3: guided generation")
         @ParameterizedTest
-        @ValueSource(strings = {"a$b?", "a$(b)?", "a$\\n?", "(a$|b)c?", "x?^a", "(x|)^a", "a$(|b)c*"})
-        void anchorsBeforeOptionalParts(String pattern) {
+        @ValueSource(strings = {"a$b?", "a$(b)?", "a$\\n?", "a$\n?", "a$\r\n", "(a$|b)c?", "x?^a", "(x|)^a", "a$(|b)c*", "$^", "^^", "(a^|c)"})
+        void anchorsBeforeOptionalPartsGeneration(String pattern) {
             assertAllGeneratedMatch(RgxGen.parse(pattern), pattern, GENERATIONS, 7);
-            // '$' is generated as strict end of input, so the optional trailing "\n" variant is intentionally not produced
+        }
+
+        @Disabled("Enabled by PR A5: anchor-aware unique iteration")
+        @ParameterizedTest
+        @ValueSource(strings = {"a$b?", "a$(b)?", "(a$|b)c?", "x?^a", "(x|)^a", "a$(|b)c*", "$^", "^^", "(a^|c)"})
+        void anchorsBeforeOptionalPartsUnique(String pattern) {
             assertUniqueEqualsTruth(pattern, literalAlphabet(pattern), 4);
         }
 
         public static Stream<String> fuzzPatterns() {
             Random random = new Random(2026);
             return IntStream.range(0, 400).mapToObj(i -> PatternFuzzer.pattern(random, 3));
+        }
+
+        /**
+         * Random small patterns with anchors: every generated value must match, and RgxGen must reject exactly the patterns
+         * that java.util.regex cannot match.
+         */
+        @ParameterizedTest
+        @MethodSource("fuzzPatterns")
+        void fuzzedPatternsGenerateValidValues(String pattern) {
+            Set<String> truth = bruteForce(pattern, "ab", 8);
+            RgxGen rgxGen;
+            try {
+                rgxGen = RgxGen.parse(pattern);
+            } catch (PatternDoesNotMatchAnythingException e) {
+                assertTrue(truth.isEmpty(), () -> "RgxGen says '" + pattern + "' matches nothing, but Java matches " + truth);
+                return;
+            }
+            assertAllGeneratedMatch(rgxGen, pattern, 300, 1);
         }
 
         /**
