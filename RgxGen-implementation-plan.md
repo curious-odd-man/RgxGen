@@ -174,7 +174,7 @@ transfers. `unionRange` with `max = Integer.MAX_VALUE` and `-1` must terminate.
 * Builds `IdentityHashMap<Node, Transfer>` bottom-up using the table from the analysis document:
 
   | Node | Transfer |
-      |---|---|
+    |---|---|
   | `FinalSymbol("")` | `IDENTITY` |
   | `FinalSymbol` (non-empty), `SymbolSet` | `CHAR` |
   | `AnchorNode` `^` / `$` | `CARET` / `DOLLAR` |
@@ -652,11 +652,41 @@ flowchart TB
 
 ## 10. Decisions (resolved 2026-11-28)
 
-| # | Question                                    | Decision                            | Effect on the plan                                                                                                                                                                             |
-|---|---------------------------------------------|-------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 1 | Release split                               | **All in one release (3.2).**       | P0, L1, L2, A1–A5 and C1 ship together in 3.2. Merge order on `dev` stays as in §1 so each PR stays green and reviewable; nothing is released in between. B1 and L3 remain 3.3.                |
-| 2 | Default `LOOKAROUND_MAX_ATTEMPTS`           | **1000**                            | As specified in §4.2.                                                                                                                                                                          |
-| 3 | Unique-iteration starvation                 | **Stop silently**                   | `FilteringStringIterator.hasNext()` returns `false` once `UNIQUE_MAX_CONSECUTIVE_REJECTIONS` is reached. Document in the README "Limitations" section and in the javadoc of `iterateUnique()`. |
-| 4 | `$` and the trailing newline                | **Strict end of input**             | `$` never generates a trailing `\n` variant; no 5th state. Note it in the README "Anchors" section.                                                                                            |
-| 5 | `PathGraph`                                 | **Keep as a public debugging tool** | Built lazily in `getPathGraph()` (C1); `GraphOptimizer`/`NodePosition` still deleted.                                                                                                          |
-| 6 | Leaf `visit` methods in `GenerationVisitor` | **Keep public and overridable**     | No `final`. State handling goes through `protected final advanceState(Node)`, which overriding methods must call (see §3.3, §9).                                                               |
+| # | Question                                                                      | Decision                            | Effect on the plan                                                                                                                                                                                                             |
+|---|-------------------------------------------------------------------------------|-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 1 | Release split                                                                 | **All in one release (3.2).**       | P0, L1, L2, A1–A5 and C1 ship together in 3.2. Merge order on `dev` stays as in §1 so each PR stays green and reviewable; nothing is released in between. B1 and L3 remain 3.3.                                                |
+| 2 | Default `LOOKAROUND_MAX_ATTEMPTS`                                             | **1000**                            | As specified in §4.2.                                                                                                                                                                                                          |
+| 3 | Unique-iteration starvation                                                   | **Stop silently**                   | `FilteringStringIterator.hasNext()` returns `false` once `UNIQUE_MAX_CONSECUTIVE_REJECTIONS` is reached. Document in the README "Limitations" section and in the javadoc of `iterateUnique()`.                                 |
+| 4 | `$` and the trailing newline                                                  | **Strict end of input**             | `$` never generates a trailing `\n` variant; no 5th state. Note it in the README "Anchors" section.                                                                                                                            |
+| 5 | `PathGraph`                                                                   | **Keep as a public debugging tool** | Built lazily in `getPathGraph()` (C1); `GraphOptimizer`/`NodePosition` still deleted.                                                                                                                                          |
+| 6 | Leaf `visit` methods in `GenerationVisitor`                                   | **Keep public and overridable**     | No `final`. State handling goes through `protected final advanceState(Node)`, which overriding methods must call (see §3.3, §9).                                                                                               |
+| 7 | Positive lookarounds that can never fully match (`foo(?=bar)`, `(?<=foo)bar`) | **Strict: throw**                   | All lookarounds are zero-width. Such patterns throw `RgxGenGenerationException`. The `POSITIVE_LOOKAHEAD`/`POSITIVE_LOOKBEHIND` entries of `TestPattern` became `foo(?=bar)[abr]{3}` and `[fo]{3}(?<=foo)bar`; README updated. |
+
+## 11. Implementation notes (deviations from the plan)
+
+* **L1 and L2 are one patch.** Once lookarounds are zero-width, `TestPattern.POSITIVE_LOOKAHEAD` fails until
+  verification exists, so the two steps were merged to keep every step green.
+* **Five anchor states instead of four.** Java's `$` also matches before one final line terminator, so `a$\n` matches
+  `"a\n"`. A strict four-state model would wrongly reject that pattern with `PatternDoesNotMatchAnythingException`. The
+  extra state `T` ("ended, final line terminator emitted") is entered only by a literal that is exactly one line
+  terminator. Decision 4 still holds for everything else: `$` is generated as the end of the value, and a terminator is
+  generated only when the pattern contains it literally (`a$\n?` may now also produce `"a\n"`, which is valid).
+* **Edge-only anchors skip the analysis.** Patterns like `^[a-z]+$` (anchors only at the very start/end) are treated as
+  anchor-free. That keeps them at their old speed and keeps their seeded output byte-identical.
+* **Parser no longer rejects anchor placements.** `verifyStartEndMarkerConsistency` was removed. The 14 parser-level "
+  matches nothing" cases in `CaretAndDollarParsingTests` moved to
+  `AssertionsOracleTests.Anchors#anchorPlacementsAgreeWithJava`, which checks each one against `java.util.regex`.
+  Several old expectations were wrong: `$^`, `^^` and `(a^|c)` do match something.
+* **Pre-existing bugs fixed along the way**, each with a regression test:
+    * `IncrementalLengthIterator` returned one repetition for `{0}`: `ab{0}` iterated `a`, `ab`.
+    * Unique iteration of `^` threw `IndexOutOfBoundsException`, and `^$` produced no value.
+* **Exact estimation for unbounded repeats with anchors.** `(^a)+` is estimated as 1 and `(b$)*` as 2, instead of "
+  infinite".
+* **Tests that relied on the old behaviour were updated:**
+    * `InfiniteGenerateTests`: `foo(?!bar)` now has exactly one value.
+    * `CombinedRepeatableTests`: lookaround patterns go through `RgxGen`, because the raw visitor cannot verify them.
+    * `NotMatchingGenerationTests`: the expected tree uses `Lookaround`.
+    * `CompleteTests`: "JS comments" now uses `matches()`.
+* **Golden files** changed only for patterns with lookarounds: `NEGATIVE_LOOKAHEAD`, `NEGATIVE_LOOKBEHIND`, "JS
+  comments" and "Password strength" (matching + not matching), and not-matching for `POSITIVE_*`. Matching values for
+  `POSITIVE_*` are unchanged (`foobar`). All other seeded files are byte-identical.

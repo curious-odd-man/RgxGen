@@ -3,6 +3,7 @@ package com.github.curiousoddman.rgxgen;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -10,7 +11,6 @@ import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.Random;
 import java.util.regex.Pattern;
 
 import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.BIG_INTEGER_TWO;
@@ -169,14 +169,31 @@ public class RegressionTests {
         RgxGen rgxGen = RgxGen.parse(pattern);
         String plantUml = rgxGen.getPathGraph().toPlantUml();
         Files.writeString(Path.of("bug120.puml"), plantUml);
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 1000; i++) {
             String generate = rgxGen.generate();
+            assertTrue(Pattern.compile(pattern).matcher(generate).matches(), generate);
+            if (generate.isEmpty()) {
+                continue;   // An empty list is a valid value as well
+            }
             List<Integer> list = Arrays.stream(generate.split(",")).map(Integer::valueOf).toList();
             List<Integer> orderedList = list.stream().sorted().toList();
             assertEquals(orderedList, list);
             IntSummaryStatistics intSummaryStatistics = list.stream().mapToInt(v -> v).summaryStatistics();
             assertTrue(intSummaryStatistics.getMin() >= 1);
             assertTrue(intSummaryStatistics.getMax() <= 12);
+        }
+    }
+
+    @Disabled("Enabled by PR L2: verify and retry")
+    @Test
+    void bug63_negativeLookaheadProducesInvalidValuesTest() {
+        String pattern = "^((?!(BG|GB|KN|NK|NT|TN|ZZ)|(D|F|I|Q|U|V)[A-Z]|[A-Z](D|F|I|O|Q|U|V))[A-Z]{2})[0-9]{6}[A-D]?$";
+        RgxGen rgxGen = RgxGen.parse(pattern);
+        Pattern compiled = Pattern.compile(pattern);
+        Random random = new Random(63);
+        for (int i = 0; i < 1000; i++) {
+            String generated = rgxGen.generate(random);
+            assertTrue(compiled.matcher(generated).matches(), generated);
         }
     }
 }
