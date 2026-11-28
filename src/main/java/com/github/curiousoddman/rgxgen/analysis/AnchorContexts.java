@@ -23,7 +23,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * For every node: the {@link AnchorState}s it can be entered in (starting from {@code S0} at the root) and the states it
+ * For every node: the {@link AnchorState}s it can be entered in (starting from {@code AT_START} at the root) and the states it
  * may finish in so that the rest of the pattern can still be completed - united over all contexts the node appears in.
  * <p>
  * Used to prune alternatives and repetition counts that can never be part of a matching value (for example {@code a$} in
@@ -43,7 +43,7 @@ public final class AnchorContexts {
      */
     public static AnchorContexts compute(Node root, AnchorAnalysis analysis) {
         AnchorContexts contexts = new AnchorContexts(analysis);
-        contexts.visit(root, AnchorState.mask(AnchorState.S0), AnchorState.ALL);
+        contexts.visit(root, AnchorState.AT_START.mask(), AnchorState.ALL_MASK);
         return contexts;
     }
 

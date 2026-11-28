@@ -201,7 +201,7 @@ Things to keep in mind:
   thrown.
 - A pattern that cannot match anything throws `RgxGenGenerationException` as well. Note that a positive lookahead at the
   very end - `foo(?=bar)` - or a positive lookbehind at the very start - `(?<=foo)bar` - can never fully match any
-  string. (Before version 3.2 such patterns generated `foobar`.)
+  string. (Before version 4.0 such patterns generated `foobar`.)
 - `iterateUnique()` skips values that do not satisfy the lookarounds. When more than
   `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS` (default 10000) values in a row are skipped, the iteration stops.
 - `getUniqueEstimation()` is an upper bound for patterns with lookarounds.

@@ -18,8 +18,6 @@ package com.github.curiousoddman.rgxgen.analysis;
 
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.nodes.*;
-import com.github.curiousoddman.rgxgen.nodes.type.ArrayChildNode;
-import com.github.curiousoddman.rgxgen.nodes.type.SingleChildNode;
 import com.github.curiousoddman.rgxgen.util.MinMax;
 import com.github.curiousoddman.rgxgen.util.Util;
 import com.github.curiousoddman.rgxgen.visitors.NodeVisitor;
@@ -29,7 +27,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
-import static com.github.curiousoddman.rgxgen.analysis.AnchorState.S0;
+import static com.github.curiousoddman.rgxgen.analysis.AnchorState.AT_START;
 
 /**
  * Static analysis of {@code ^} and {@code $} anchors.
@@ -161,7 +159,7 @@ public final class AnchorAnalysis {
      * @return true, if no value can satisfy the anchors of the tree under {@code root}
      */
     public boolean matchesNothing(Node root) {
-        return transferOf(root).image(S0) == 0;
+        return transferOf(root).image(AT_START) == 0;
     }
 
     private Transfer compute(Node node) {
@@ -256,13 +254,6 @@ public final class AnchorAnalysis {
             // Zero-width; its body is verified separately and never generated
             compute(node.getNode());
             aResult = Transfer.IDENTITY;
-        }
-
-        @SuppressWarnings("removal")
-        @Override
-        public void visit(NotSymbol node) {
-            compute(node.getNode());
-            aResult = Transfer.IDENTITY.or(Transfer.CHAR);
         }
     }
 }

@@ -20,9 +20,7 @@ import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.NodeTreeBuilder;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultTreeBuilder;
 import com.github.curiousoddman.rgxgen.visitors.helpers.SymbolSetIndexer;
 
 import java.util.Map;
@@ -144,15 +142,6 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
         } else {
             super.visit(node);
         }
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
-        NodeTreeBuilder builder = new DefaultTreeBuilder(node.getPattern(), nodeCreator, properties);
-        Node subNode = builder.get();
-        GenerationVisitor generationVisitor = new GenerationVisitor(aRandom, aGroupValues, properties);
-        subNode.visit(generationVisitor);
-        aStringBuilder.append(generationVisitor.getString());
     }
 
     @Override

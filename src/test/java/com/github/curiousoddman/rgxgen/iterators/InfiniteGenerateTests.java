@@ -28,7 +28,7 @@ public class InfiniteGenerateTests {
     }
 
     /**
-     * Lookarounds are zero-width (since 3.2): these patterns have exactly one value.
+     * Lookarounds are zero-width (since 4.0): these patterns have exactly one value.
      */
     @ParameterizedTest
     @ValueSource(strings = {"foo(?!bar)", "(?<!not)foo"})

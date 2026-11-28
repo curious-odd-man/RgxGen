@@ -29,7 +29,6 @@ import com.github.curiousoddman.rgxgen.util.Util;
 import java.util.*;
 import java.util.function.Supplier;
 
-import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.makeAsciiCharacterArray;
 
 public class UniqueGenerationVisitor implements NodeVisitor {
     private final List<Supplier<StringIterator>> aIterators = new ArrayList<>();
@@ -145,11 +144,6 @@ public class UniqueGenerationVisitor implements NodeVisitor {
             n.visit(v);
         }
         aIterators.add(new PermutationsIteratorSupplier(v.aIterators));
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
-        aIterators.add(new NegativeIteratorSupplier(node.getPattern(), new IncrementalLengthIteratorSupplier(new ArrayIteratorSupplier(makeAsciiCharacterArray()), 0, -1)));
     }
 
     @Override

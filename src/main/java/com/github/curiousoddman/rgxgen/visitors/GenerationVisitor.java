@@ -49,15 +49,15 @@ public class GenerationVisitor implements NodeVisitor {
     /**
      * Analysis of {@code ^} and {@code $}; {@code null} when the pattern has no anchors - then generation is unguided.
      */
-    AnchorAnalysis aAnchors;
+    private AnchorAnalysis aAnchors;
     /**
      * Anchor state of the value generated so far.
      */
-    private int aState = AnchorState.S0;
+    private AnchorState aState = AnchorState.AT_START;
     /**
      * States the node being visited is allowed to finish in, so that the rest of the pattern can still be generated.
      */
-    private int aNeed = AnchorState.ALL;
+    private int aNeed = AnchorState.ALL_MASK;
 
     protected GenerationVisitor(RandomGenerator random, Map<Integer, String> groupValues, RgxGenProperties properties) {
         aRandom = random;
@@ -67,6 +67,16 @@ public class GenerationVisitor implements NodeVisitor {
 
     public static GenerationVisitorBuilder builder() {
         return new GenerationVisitorBuilder(true);
+    }
+
+    /**
+     * Enables honouring {@code ^} and {@code $}: choices and repetition counts are restricted to those from which the
+     * rest of the pattern can still be generated. Set before visiting; {@code null} disables it.
+     *
+     * @param anchorAnalysis analysis of the visited tree in {@link AnchorAnalysis.Mode#GENERATION} mode
+     */
+    void setAnchorAnalysis(AnchorAnalysis anchorAnalysis) {
+        aAnchors = anchorAnalysis;
     }
 
     /**
@@ -97,7 +107,7 @@ public class GenerationVisitor implements NodeVisitor {
             throw new DeadEndException("Anchors cannot be satisfied at " + node);
         }
         // The anchor automaton is deterministic: a leaf leads to a single state
-        aState = Integer.numberOfTrailingZeros(out);
+        aState = AnchorState.fromSingleStateMask(out);
     }
 
     private boolean isFeasible(Node node) {
@@ -108,7 +118,7 @@ public class GenerationVisitor implements NodeVisitor {
      * @return true, if the anchor state is consistent with the generated text. Used to detect missing {@link #advanceState(Node)} calls.
      */
     public boolean isAnchorStateConsistent() {
-        return aAnchors == null || AnchorState.isEmpty(aState) == aStringBuilder.isEmpty();
+        return aAnchors == null || aState.isEmpty() == aStringBuilder.isEmpty();
     }
 
     @Override
@@ -197,14 +207,6 @@ public class GenerationVisitor implements NodeVisitor {
             nodes[i].visit(this);
         }
         aNeed = savedNeed;
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
-        GenerationVisitor nmgv = new NotMatchingGenerationVisitor(aRandom, aGroupValues, properties);
-        node.getNode().visit(nmgv);
-        advanceStateForValue(nmgv.aStringBuilder.toString(), node);
-        aStringBuilder.append(nmgv.aStringBuilder);
     }
 
     @Override

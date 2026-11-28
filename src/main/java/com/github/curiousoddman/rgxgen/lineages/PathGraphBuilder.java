@@ -52,7 +52,7 @@ import java.util.*;
  *
  * <h2>Node treatment</h2>
  * <ul>
- *   <li><b>FinalSymbol, SymbolSet, NotSymbol, GroupRef</b> – terminals.</li>
+ *   <li><b>FinalSymbol, SymbolSet, GroupRef, AnchorNode, Lookaround</b> – terminals.</li>
  *   <li><b>Group</b> – transparent wrapper; its cluster groups its single child's nodes.</li>
  *   <li><b>Sequence</b> – chains child fragments left-to-right with {@code [1..1]} edges.</li>
  *   <li><b>Choice</b> – synthetic {@code CHOICE} node fans out to alternatives.</li>
@@ -248,11 +248,6 @@ public class PathGraphBuilder implements NodeVisitor {
 
     @Override
     public void visit(SymbolSet node) {
-        pushTerminal(node);
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
         pushTerminal(node);
     }
 

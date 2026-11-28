@@ -21,21 +21,25 @@ import static com.github.curiousoddman.rgxgen.analysis.AnchorState.*;
 /**
  * Relation between {@link AnchorState}s: "entering a node in state {@code from}, it can be left in state {@code to}".
  * <p>
- * Stored as a bit set of {@code COUNT * COUNT} bits, bit {@code from * COUNT + to}. Immutable.
+ * Stored as a bit set of {@code COUNT * COUNT} bits, bit {@code from.ordinal() * COUNT + to.ordinal()}. Immutable.
+ * Sets of states (images, pre-images, masks) are {@code int} bit masks, see {@link AnchorState#mask()}.
  */
 public final class Transfer {
     public static final Transfer EMPTY = new Transfer(0);
-    public static final Transfer IDENTITY = of(S0, S0, M, M, E0, E0, E1, E1, T, T);
+    public static final Transfer IDENTITY = of(AT_START, AT_START, AFTER_TEXT, AFTER_TEXT, ENDED_AT_START, ENDED_AT_START,
+            ENDED_AFTER_TEXT, ENDED_AFTER_TEXT, ENDED_AFTER_LINE_TERMINATOR, ENDED_AFTER_LINE_TERMINATOR);
     /**
      * Emits at least one character. Not possible once {@code $} was passed.
      */
-    public static final Transfer CHAR = of(S0, M, M, M);
+    public static final Transfer CHAR = of(AT_START, AFTER_TEXT, AFTER_TEXT, AFTER_TEXT);
     /**
      * Emits exactly one line terminator: an ordinary character, or the final line terminator allowed after {@code $}.
      */
-    public static final Transfer LINE_TERMINATOR = of(S0, M, M, M, E0, T, E1, T);
-    public static final Transfer CARET = of(S0, S0, E0, E0);
-    public static final Transfer DOLLAR = of(S0, E0, M, E1, E0, E0, E1, E1, T, T);
+    public static final Transfer LINE_TERMINATOR = of(AT_START, AFTER_TEXT, AFTER_TEXT, AFTER_TEXT,
+            ENDED_AT_START, ENDED_AFTER_LINE_TERMINATOR, ENDED_AFTER_TEXT, ENDED_AFTER_LINE_TERMINATOR);
+    public static final Transfer CARET = of(AT_START, AT_START, ENDED_AT_START, ENDED_AT_START);
+    public static final Transfer DOLLAR = of(AT_START, ENDED_AT_START, AFTER_TEXT, ENDED_AFTER_TEXT, ENDED_AT_START, ENDED_AT_START,
+            ENDED_AFTER_TEXT, ENDED_AFTER_TEXT, ENDED_AFTER_LINE_TERMINATOR, ENDED_AFTER_LINE_TERMINATOR);
 
     private final int aBits;
 
@@ -44,12 +48,16 @@ public final class Transfer {
     }
 
     /**
-     * @param pairs from/to pairs: {@code of(S0, M, M, M)} is {@code {S0->M, M->M}}
+     * @param pairs from/to pairs: {@code of(AT_START, AFTER_TEXT, AFTER_TEXT, AFTER_TEXT)} is
+     *              {@code {AT_START->AFTER_TEXT, AFTER_TEXT->AFTER_TEXT}}
      */
-    public static Transfer of(int... pairs) {
+    public static Transfer of(AnchorState... pairs) {
+        if (pairs.length % 2 != 0) {
+            throw new IllegalArgumentException("from/to pairs expected");
+        }
         int bits = 0;
         for (int i = 0; i < pairs.length; i += 2) {
-            bits |= 1 << (pairs[i] * COUNT + pairs[i + 1]);
+            bits |= 1 << (pairs[i].ordinal() * COUNT + pairs[i + 1].ordinal());
         }
         return new Transfer(bits);
     }
@@ -57,8 +65,23 @@ public final class Transfer {
     /**
      * @return states reachable from {@code from}, as a mask
      */
-    public int image(int from) {
-        return (aBits >>> (from * COUNT)) & ALL;
+    public int image(AnchorState from) {
+        return imageAt(from.ordinal());
+    }
+
+    /**
+     * @param fromIndex ordinal of the from-state
+     * @return states reachable from it, as a mask
+     */
+    int imageAt(int fromIndex) {
+        return (aBits >>> (fromIndex * COUNT)) & ALL_MASK;
+    }
+
+    /**
+     * @return true, if {@code fromIndex -> toIndex} (ordinals) is in the relation
+     */
+    boolean contains(int fromIndex, int toIndex) {
+        return (imageAt(fromIndex) & (1 << toIndex)) != 0;
     }
 
     /**
@@ -67,8 +90,8 @@ public final class Transfer {
     public int imageOfMask(int fromMask) {
         int result = 0;
         for (int s = 0; s < COUNT; s++) {
-            if ((fromMask & mask(s)) != 0) {
-                result |= image(s);
+            if ((fromMask & (1 << s)) != 0) {
+                result |= imageAt(s);
             }
         }
         return result;
@@ -80,8 +103,8 @@ public final class Transfer {
     public int preImage(int toMask) {
         int result = 0;
         for (int s = 0; s < COUNT; s++) {
-            if ((image(s) & toMask) != 0) {
-                result |= mask(s);
+            if ((imageAt(s) & toMask) != 0) {
+                result |= 1 << s;
             }
         }
         return result;
@@ -93,7 +116,7 @@ public final class Transfer {
     public Transfer then(Transfer next) {
         int bits = 0;
         for (int s = 0; s < COUNT; s++) {
-            bits |= next.imageOfMask(image(s)) << (s * COUNT);
+            bits |= next.imageOfMask(imageAt(s)) << (s * COUNT);
         }
         return new Transfer(bits);
     }
@@ -107,19 +130,19 @@ public final class Transfer {
     }
 
     /**
-     * @return true if from the {@code S0} state a path producing an empty value exists
+     * Every path possible from any state is also possible from {@link AnchorState#AT_START}, so that state shows all paths.
+     *
+     * @return true if a path producing an empty value exists
      */
     public boolean canBeEmpty() {
-        int image = image(S0);
-        return (image & (mask(S0) | mask(E0))) != 0;
+        return (image(AT_START) & (AT_START.mask() | ENDED_AT_START.mask())) != 0;
     }
 
     /**
-     * @return true if from the {@code S0} state a path producing a non-empty value exists
+     * @return true if a path producing a non-empty value exists
      */
     public boolean canBeNonEmpty() {
-        int image = image(S0);
-        return (image & (mask(M) | mask(E1) | mask(T))) != 0;
+        return (image(AT_START) & (AFTER_TEXT.mask() | ENDED_AFTER_TEXT.mask() | ENDED_AFTER_LINE_TERMINATOR.mask())) != 0;
     }
 
     @Override
@@ -136,14 +159,14 @@ public final class Transfer {
     public String toString() {
         StringBuilder sb = new StringBuilder("Transfer{");
         boolean first = true;
-        for (int from = 0; from < COUNT; from++) {
-            for (int to = 0; to < COUNT; to++) {
-                if ((image(from) & mask(to)) != 0) {
+        for (AnchorState from : AnchorState.values()) {
+            for (AnchorState to : AnchorState.values()) {
+                if ((image(from) & to.mask()) != 0) {
                     if (!first) {
                         sb.append(", ");
                     }
                     first = false;
-                    sb.append(AnchorState.toString(from)).append("->").append(AnchorState.toString(to));
+                    sb.append(from).append("->").append(to);
                 }
             }
         }

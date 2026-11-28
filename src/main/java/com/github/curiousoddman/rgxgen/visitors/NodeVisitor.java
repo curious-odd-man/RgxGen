@@ -63,13 +63,6 @@ public interface NodeVisitor {
     void visit(Sequence node);
 
     /**
-     * Visits a {@link NotSymbol} node.
-     *
-     * @param node the {@link NotSymbol} node to visit
-     */
-    void visit(NotSymbol node);
-
-    /**
      * Visits a {@link GroupRef} node.
      *
      * @param node the {@link GroupRef} node to visit
@@ -88,11 +81,9 @@ public interface NodeVisitor {
     /**
      * Visits a {@link Lookaround} node.
      * <p>
-     * Lookarounds are zero-width assertions, so the default implementation does nothing.
-     * Added in 3.2 as a default method to keep existing custom visitors source compatible.
+     * Lookarounds are zero-width assertions: generators produce nothing for them.
      *
      * @param node the {@link Lookaround} node to visit
      */
-    default void visit(Lookaround node) {
-    }
+    void visit(Lookaround node);
 }

@@ -96,7 +96,7 @@ public final class TransferPowers {
     /**
      * @return true, if repeating {@code k} times from state {@code from} can end in one of the {@code needMask} states
      */
-    public boolean feasible(long k, int from, int needMask) {
+    public boolean feasible(long k, AnchorState from, int needMask) {
         return (power(k).image(from) & needMask) != 0;
     }
 
@@ -105,7 +105,7 @@ public final class TransferPowers {
      *
      * @return the count, or {@code -1} if no count is feasible
      */
-    public int pickFeasible(RandomGenerator random, int min, int max, int from, int needMask) {
+    public int pickFeasible(RandomGenerator random, int min, int max, AnchorState from, int needMask) {
         long range = (long) max - min + 1;
         // Uniform rejection sampling: exactly uniform over the feasible counts
         for (int attempt = 0; attempt < 1_000; attempt++) {

@@ -38,7 +38,6 @@ public final class RegexOracle {
      */
     public static Set<String> bruteForce(String pattern, String alphabet, int maxLen) {
         Pattern p = Pattern.compile(pattern);
-        // TODO: Is performance ok? Sort once in the end may be faster.
         Set<String> result = new TreeSet<>(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
         List<String> current = List.of("");
         for (int len = 0; len <= maxLen; len++) {

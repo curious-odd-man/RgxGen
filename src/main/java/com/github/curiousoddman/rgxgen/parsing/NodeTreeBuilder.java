@@ -30,23 +30,17 @@ public interface NodeTreeBuilder {
 
     /**
      * Whether the parsed pattern contains lookarounds ({@code (?=...)}, {@code (?!...)}, {@code (?<=...)}, {@code (?<!...)}).
-     * Patterns with lookarounds are verified after generation.
-     * The default is {@code true}, which is always safe (only slower).
+     * Patterns with lookarounds are verified after generation. Returning {@code true} is always safe (only slower).
      *
      * @return true, if the pattern contains at least one lookaround
      */
-    default boolean containsLookarounds() {
-        return true;
-    }
+    boolean containsLookarounds();
 
     /**
      * Whether the parsed pattern contains {@code ^} or {@code $} anchors.
-     * Patterns with anchors are analysed so that generated values honour them.
-     * The default is {@code true}, which is always safe (only slower).
+     * Patterns with anchors are analysed so that generated values honour them. Returning {@code true} is always safe (only slower).
      *
      * @return true, if the pattern contains at least one anchor
      */
-    default boolean containsAnchors() {
-        return true;
-    }
+    boolean containsAnchors();
 }

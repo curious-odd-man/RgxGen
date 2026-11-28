@@ -17,10 +17,7 @@ package com.github.curiousoddman.rgxgen.parsing.dflt;
 /* **************************************************************************/
 
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
-import com.github.curiousoddman.rgxgen.model.MatchType;
-import com.github.curiousoddman.rgxgen.model.RgxGenCharsDefinition;
-import com.github.curiousoddman.rgxgen.model.SymbolRange;
-import com.github.curiousoddman.rgxgen.model.UnicodeCategory;
+import com.github.curiousoddman.rgxgen.model.*;
 import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
 import com.github.curiousoddman.rgxgen.util.chars.CharList;
@@ -33,12 +30,6 @@ public class DefaultNodeCreator implements NodeCreator {
     @Override
     public FinalSymbol finalSymbol(String pattern) {
         return new FinalSymbol(pattern);
-    }
-
-    @Override
-    @Deprecated(since = "3.2", forRemoval = true)
-    public NotSymbol notSymbol(Node node) {
-        return new NotSymbol(node.getPattern(), node);
     }
 
     @Override
@@ -104,5 +95,10 @@ public class DefaultNodeCreator implements NodeCreator {
     @Override
     public SymbolSet unicodeCharacterClassSymbolSet(String pattern, UnicodeCategory unicodeCategory, MatchType matchType) {
         return SymbolSet.ofUnicodeCharacterClass(pattern, unicodeCategory, matchType);
+    }
+
+    @Override
+    public Node lookaround(String pattern, GroupType type, Node body) {
+        return new Lookaround(pattern, type, body);
     }
 }

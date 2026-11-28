@@ -25,8 +25,8 @@ import com.github.curiousoddman.rgxgen.util.Util;
 import java.math.BigInteger;
 import java.util.Optional;
 
+import static com.github.curiousoddman.rgxgen.analysis.AnchorState.AT_START;
 import static com.github.curiousoddman.rgxgen.analysis.AnchorState.COUNT;
-import static com.github.curiousoddman.rgxgen.analysis.AnchorState.S0;
 
 /**
  * Estimation of unique values for patterns with {@code ^} or {@code $} inside the pattern.
@@ -55,12 +55,13 @@ public final class AnchorCounting {
         }
         BigInteger total = BigInteger.ZERO;
         for (int to = 0; to < COUNT; to++) {
-            total = addCells(total, counts[S0][to]);
+            total = addCells(total, counts[AT_START.ordinal()][to]);
         }
         return Optional.ofNullable(total);
     }
 
-    // Count matrices: cell [from][to] is the number of paths from state `from` to state `to`; null means infinitely many.
+    // Count matrices, indexed by AnchorState ordinals: cell [from][to] is the number of paths from state `from` to
+    // state `to`; null means infinitely many.
 
     private static BigInteger[][] zero() {
         BigInteger[][] m = new BigInteger[COUNT][COUNT];
@@ -82,7 +83,7 @@ public final class AnchorCounting {
         BigInteger[][] m = zero();
         for (int from = 0; from < COUNT; from++) {
             for (int to = 0; to < COUNT; to++) {
-                if ((transfer.image(from) & AnchorState.mask(to)) != 0) {
+                if (transfer.contains(from, to)) {
                     m[from][to] = count;
                 }
             }
@@ -138,7 +139,7 @@ public final class AnchorCounting {
         for (int i = 0; i < COUNT; i++) {
             for (int j = 0; j < COUNT; j++) {
                 if (!isZero(m[i][j])) {
-                    t = t.or(Transfer.of(i, j));
+                    t = t.or(Transfer.of(AnchorState.fromIndex(i), AnchorState.fromIndex(j)));
                 }
             }
         }
@@ -205,7 +206,7 @@ public final class AnchorCounting {
                 Transfer tail = powers.unionRange(tailStart, tailStart + powers.cycle() - 1);
                 for (int i = 0; i < COUNT; i++) {
                     for (int j = 0; j < COUNT; j++) {
-                        if ((tail.image(i) & AnchorState.mask(j)) != 0) {
+                        if (tail.contains(i, j)) {
                             result[i][j] = null;
                         }
                     }

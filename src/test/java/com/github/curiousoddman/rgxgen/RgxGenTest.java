@@ -4,7 +4,7 @@ import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.visitors.NodeVisitor;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class RgxGenTest {
 
@@ -47,11 +47,6 @@ class RgxGenTest {
             }
 
             @Override
-            public void visit(NotSymbol node) {
-                sb.append("Visited NotSymbol: ").append(node.getPattern()).append('\n');
-            }
-
-            @Override
             public void visit(GroupRef node) {
                 sb.append("Visited GroupRef: ").append(node.getPattern()).append('\n');
             }
@@ -65,6 +60,11 @@ class RgxGenTest {
             @Override
             public void visit(AnchorNode node) {
                 sb.append("Visited AnchorNode: ").append(node.getPattern()).append('\n');
+            }
+
+            @Override
+            public void visit(Lookaround node) {
+                sb.append("Visited Lookaround: ").append(node.getPattern()).append('\n');
             }
         });
 

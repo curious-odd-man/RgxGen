@@ -17,72 +17,92 @@ package com.github.curiousoddman.rgxgen.analysis;
 /* **************************************************************************/
 
 /**
- * States of the anchor automaton used to honour {@code ^} and {@code $} anywhere in a pattern.
+ * Position of the value generated so far, as far as {@code ^} and {@code $} are concerned.
  * <p>
- * The state answers two questions about the value generated so far: has anything been emitted, and was a {@code $}
- * passed (after which nothing but one final line terminator may be emitted). This is all {@code ^} and {@code $}
- * depend on, which is why anchors can be honoured exactly without looking at the actual characters.
+ * Two facts are all anchors depend on: has anything been emitted (only then {@code ^} is impossible), and was a
+ * {@code $} passed (after which nothing but one final line terminator may be emitted). That is why anchors can be
+ * honoured exactly without looking at the actual characters.
  * <p>
- * Sets of states are represented as bit masks: bit {@code i} is state {@code i}.
+ * Sets of states are represented as {@code int} bit masks, bit {@link #ordinal()} being the state: see {@link #mask()}.
  */
-public final class AnchorState {
+public enum AnchorState {
     /**
-     * Nothing emitted, no {@code $} passed.
+     * Nothing emitted, no {@code $} passed: {@code ^} is possible.
      */
-    public static final int S0 = 0;
+    AT_START,
     /**
      * Something emitted, no {@code $} passed.
      */
-    public static final int M = 1;
+    AFTER_TEXT,
     /**
-     * Nothing emitted, {@code $} passed.
+     * {@code $} passed while nothing was emitted, e.g. after {@code $} in {@code $^}: {@code ^} is still possible.
      */
-    public static final int E0 = 2;
+    ENDED_AT_START,
     /**
-     * Something emitted, {@code $} passed.
+     * {@code $} passed after some text: nothing more may be emitted, except one final line terminator.
      */
-    public static final int E1 = 3;
+    ENDED_AFTER_TEXT,
     /**
-     * {@code $} passed and then the single final line terminator was emitted ({@code a$\n} matches {@code "a\n"}).
+     * {@code $} passed and then the single final line terminator was emitted: {@code a$\n} matches {@code "a\n"}.
      */
-    public static final int T = 4;
+    ENDED_AFTER_LINE_TERMINATOR;
 
-    public static final int COUNT = 5;
-    public static final int ALL = (1 << COUNT) - 1;
-
-    private AnchorState() {
-    }
-
-    public static int mask(int state) {
-        return 1 << state;
-    }
+    private static final AnchorState[] VALUES = values();
 
     /**
-     * @return true if the emitted value is empty in this state
+     * Number of states.
      */
-    public static boolean isEmpty(int state) {
-        return state == S0 || state == E0;
+    public static final int COUNT = VALUES.length;
+
+    /**
+     * Mask of all states.
+     */
+    public static final int ALL_MASK = (1 << COUNT) - 1;
+
+    /**
+     * @return mask containing only this state
+     */
+    public int mask() {
+        return 1 << ordinal();
     }
 
-    public static String toString(int state) {
-        return switch (state) {
-            case S0 -> "S0";
-            case M -> "M";
-            case E0 -> "E0";
-            case E1 -> "E1";
-            case T -> "T";
-            default -> "?" + state;
-        };
+    /**
+     * @return true if nothing was emitted in this state
+     */
+    public boolean isEmpty() {
+        return this == AT_START || this == ENDED_AT_START;
     }
 
+    /**
+     * @param index ordinal of a state
+     * @return the state
+     */
+    public static AnchorState fromIndex(int index) {
+        return VALUES[index];
+    }
+
+    /**
+     * @param mask mask with exactly one state
+     * @return that state
+     */
+    public static AnchorState fromSingleStateMask(int mask) {
+        if (Integer.bitCount(mask) != 1) {
+            throw new IllegalArgumentException("Exactly one state expected: " + maskToString(mask));
+        }
+        return VALUES[Integer.numberOfTrailingZeros(mask)];
+    }
+
+    /**
+     * @return readable form of a mask, e.g. {@code {AT_START, AFTER_TEXT}}
+     */
     public static String maskToString(int mask) {
         StringBuilder sb = new StringBuilder("{");
-        for (int s = 0; s < COUNT; s++) {
-            if ((mask & mask(s)) != 0) {
+        for (AnchorState state : VALUES) {
+            if ((mask & state.mask()) != 0) {
                 if (sb.length() > 1) {
-                    sb.append(',');
+                    sb.append(", ");
                 }
-                sb.append(toString(s));
+                sb.append(state);
             }
         }
         return sb.append('}').toString();

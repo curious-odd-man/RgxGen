@@ -27,13 +27,6 @@ public interface NodeCreator {
     FinalSymbol finalSymbol(String pattern);
 
     /**
-     * @deprecated negative lookarounds are created with {@link #lookaround(String, GroupType, Node)} since 3.2.
-     * This method is no longer called by the default parser.
-     */
-    @Deprecated(since = "3.2", forRemoval = true)
-    NotSymbol notSymbol(Node node);
-
-    /**
      * Creates a zero-width lookaround node: {@code (?=...)}, {@code (?!...)}, {@code (?<=...)} or {@code (?<!...)}.
      *
      * @param pattern text of the lookaround including parentheses
@@ -41,9 +34,7 @@ public interface NodeCreator {
      * @param body    the lookaround's body
      * @return lookaround node
      */
-    default Node lookaround(String pattern, GroupType type, Node body) {
-        return new Lookaround(pattern, type, body);
-    }
+    Node lookaround(String pattern, GroupType type, Node body);
 
     GroupRef groupRef(String pattern, int groupIndex);
 

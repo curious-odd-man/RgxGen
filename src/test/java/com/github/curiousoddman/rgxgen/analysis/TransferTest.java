@@ -22,8 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Random;
 
 import static com.github.curiousoddman.rgxgen.analysis.AnchorState.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link Transfer} and {@link TransferPowers} against a naive boolean-matrix model.
@@ -33,9 +32,9 @@ public class TransferTest {
 
     private static boolean[][] toMatrix(Transfer t) {
         boolean[][] m = new boolean[COUNT][COUNT];
-        for (int f = 0; f < COUNT; f++) {
-            for (int to = 0; to < COUNT; to++) {
-                m[f][to] = (t.image(f) & mask(to)) != 0;
+        for (AnchorState f : AnchorState.values()) {
+            for (AnchorState to : AnchorState.values()) {
+                m[f.ordinal()][to.ordinal()] = (t.image(f) & to.mask()) != 0;
             }
         }
         return m;
@@ -43,9 +42,9 @@ public class TransferTest {
 
     private static Transfer fromMatrix(boolean[][] m) {
         Transfer t = Transfer.EMPTY;
-        for (int f = 0; f < COUNT; f++) {
-            for (int to = 0; to < COUNT; to++) {
-                if (m[f][to]) {
+        for (AnchorState f : AnchorState.values()) {
+            for (AnchorState to : AnchorState.values()) {
+                if (m[f.ordinal()][to.ordinal()]) {
                     t = t.or(Transfer.of(f, to));
                 }
             }
@@ -91,18 +90,18 @@ public class TransferTest {
         Random random = new Random(2);
         for (int i = 0; i < RANDOM_CASES; i++) {
             Transfer t = random(random);
-            int toMask = random.nextInt(ALL + 1);
-            int fromMask = random.nextInt(ALL + 1);
+            int toMask = random.nextInt(ALL_MASK + 1);
+            int fromMask = random.nextInt(ALL_MASK + 1);
             boolean[][] m = toMatrix(t);
             int expectedPre = 0;
             int expectedImage = 0;
             for (int f = 0; f < COUNT; f++) {
                 for (int to = 0; to < COUNT; to++) {
-                    if (m[f][to] && (toMask & mask(to)) != 0) {
-                        expectedPre |= mask(f);
+                    if (m[f][to] && (toMask & (1 << to)) != 0) {
+                        expectedPre |= 1 << f;
                     }
-                    if (m[f][to] && (fromMask & mask(f)) != 0) {
-                        expectedImage |= mask(to);
+                    if (m[f][to] && (fromMask & (1 << f)) != 0) {
+                        expectedImage |= 1 << to;
                     }
                 }
             }
@@ -139,24 +138,36 @@ public class TransferTest {
         Transfer body = Transfer.CHAR.or(Transfer.CHAR.then(Transfer.DOLLAR));
         TransferPowers powers = new TransferPowers(body);
         for (int i = 0; i < 1000; i++) {
-            int k = powers.pickFeasible(random, 0, 100, S0, mask(E1));
+            int k = powers.pickFeasible(random, 0, 100, AT_START, ENDED_AFTER_TEXT.mask());
             assertTrue(k >= 1 && k <= 100);
         }
         // Only zero repetitions are feasible once the value ended
-        assertEquals(0, powers.pickFeasible(random, 0, 100, E1, mask(E1)));
-        assertEquals(-1, powers.pickFeasible(random, 1, 100, E1, ALL));
+        assertEquals(0, powers.pickFeasible(random, 0, 100, ENDED_AFTER_TEXT, ENDED_AFTER_TEXT.mask()));
+        assertEquals(-1, powers.pickFeasible(random, 1, 100, ENDED_AFTER_TEXT, ALL_MASK));
     }
 
     @Test
     void anchorTransfersTest() {
-        assertEquals(mask(M), Transfer.CHAR.image(S0));
-        assertEquals(0, Transfer.CHAR.image(E1));
-        assertEquals(mask(T), Transfer.LINE_TERMINATOR.image(E1));
-        assertEquals(0, Transfer.CARET.image(M));
-        assertEquals(mask(E1), Transfer.DOLLAR.image(M));
+        assertEquals(AFTER_TEXT.mask(), Transfer.CHAR.image(AT_START));
+        assertEquals(0, Transfer.CHAR.image(ENDED_AFTER_TEXT));
+        assertEquals(ENDED_AFTER_LINE_TERMINATOR.mask(), Transfer.LINE_TERMINATOR.image(ENDED_AFTER_TEXT));
+        assertEquals(0, Transfer.CARET.image(AFTER_TEXT));
+        assertEquals(ENDED_AFTER_TEXT.mask(), Transfer.DOLLAR.image(AFTER_TEXT));
         // `a$b` matches nothing
-        assertEquals(0, Transfer.CHAR.then(Transfer.DOLLAR).then(Transfer.CHAR).image(S0));
+        assertEquals(0, Transfer.CHAR.then(Transfer.DOLLAR).then(Transfer.CHAR).image(AT_START));
         // `$^` matches the empty string
-        assertEquals(mask(E0), Transfer.DOLLAR.then(Transfer.CARET).image(S0));
+        assertEquals(ENDED_AT_START.mask(), Transfer.DOLLAR.then(Transfer.CARET).image(AT_START));
+    }
+
+    @Test
+    void anchorStateMasksTest() {
+        assertEquals("{AT_START, ENDED_AFTER_TEXT}", AnchorState.maskToString(AT_START.mask() | ENDED_AFTER_TEXT.mask()));
+        for (AnchorState state : AnchorState.values()) {
+            assertEquals(state, AnchorState.fromSingleStateMask(state.mask()));
+            assertEquals(state, AnchorState.fromIndex(state.ordinal()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> AnchorState.fromSingleStateMask(AT_START.mask() | AFTER_TEXT.mask()));
+        assertThrows(IllegalArgumentException.class, () -> AnchorState.fromSingleStateMask(0));
+        assertEquals("Transfer{AT_START->AT_START, ENDED_AT_START->ENDED_AT_START}", Transfer.CARET.toString());
     }
 }

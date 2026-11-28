@@ -59,7 +59,7 @@ public class GenerationVisitorBuilder {
             } else {
                 visitor = new GenerationVisitor(aRandom, aGroupsValues, aProperties);
             }
-            visitor.aAnchors = aAnchorAnalysis;
+            visitor.setAnchorAnalysis(aAnchorAnalysis);
             return visitor;
         } else {
             if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(aProperties)) {

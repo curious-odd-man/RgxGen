@@ -119,11 +119,6 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
     }
 
     @Override
-    public void visit(NotSymbol node) {
-        aCount = Optional.empty();
-    }
-
-    @Override
     public void visit(GroupRef groupRef) {
         if (aParentNode != null
                 && (aParentNode instanceof Repeat || aParentNode instanceof Choice)

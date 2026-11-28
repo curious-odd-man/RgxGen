@@ -365,9 +365,8 @@ public enum TestPattern implements DataInterface {
         return aAllUniqueValues != null;
     }
 
-    // TODO: Do i need to keep this?
     public boolean useFindForMatching() {
-        // Lookarounds are zero-width since 3.2, all generated values must fully match
+        // Lookarounds are zero-width since 4.0, all generated values must fully match
         return false;
     }
 

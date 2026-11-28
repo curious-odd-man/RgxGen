@@ -1,4 +1,0 @@
-# Pattern: (b$)*
-- pattern: "b"
-  first: SOMETIMES
-  last: SOMETIMES
