@@ -145,8 +145,6 @@ public class RegressionTests {
     void bug120_dollarInsideTheExpressionTest() throws IOException {
         String pattern = "(axx$|byy)czz";       // NOTE: axx$ can never be used for a matching pattern
         RgxGen rgxGen = RgxGen.parse(pattern);
-        String plantUml = rgxGen.getPathGraph().toPlantUml();
-        Files.writeString(Path.of("bug120-1.puml"), plantUml);
         Random random = new Random(99);
         for (int i = 0; i < 10; i++) {
             assertEquals("byyczz", rgxGen.generate(random));
@@ -167,8 +165,6 @@ public class RegressionTests {
     void bug120_originalExpressionSubmittedTest() throws IOException {
         String pattern = "^((1$|1,){0,1}(2$|2,){0,1}(3$|3,){0,1}(4$|4,){0,1}(5$|5,){0,1}(6$|6,){0,1}(7$|7,){0,1}(8$|8,){0,1}(9$|9,){0,1}(10$|10,){0,1}(11$|11,){0,1}(12$){0,1})$";
         RgxGen rgxGen = RgxGen.parse(pattern);
-        String plantUml = rgxGen.getPathGraph().toPlantUml();
-        Files.writeString(Path.of("bug120.puml"), plantUml);
         for (int i = 0; i < 1000; i++) {
             String generate = rgxGen.generate();
             assertTrue(Pattern.compile(pattern).matcher(generate).matches(), generate);

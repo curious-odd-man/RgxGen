@@ -47,7 +47,7 @@ public class RgxGen {
     private final String pattern;
     private final Node node;
     private final RgxGenProperties properties;
-    private final PathGraph pathGraph;
+    private PathGraph pathGraph;
     /**
      * Patterns with lookarounds are generated ignoring them, then verified with {@link #verifier}.
      */
@@ -87,7 +87,6 @@ public class RgxGen {
             // No anchors, or only `^` at the start and `$` at the end: they never restrict generation
             patternAnchorAnalysis = null;
         }
-        pathGraph = PathGraphBuilder.build(node);
     }
 
     public static RgxGenBuilder forPattern(String pattern) {
@@ -313,7 +312,14 @@ public class RgxGen {
         node.visit(customVisitor);
     }
 
+    /**
+     * Graph of all paths through the pattern, for debugging and visualisation ({@link PathGraph#toPlantUml()}).
+     * Built on first use.
+     */
     public PathGraph getPathGraph() {
+        if (pathGraph == null) {
+            pathGraph = PathGraphBuilder.build(node);
+        }
         return pathGraph;
     }
 }
