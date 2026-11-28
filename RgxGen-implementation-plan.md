@@ -64,8 +64,8 @@ flowchart LR
 
 Sizes are relative: S ≈ an evening or two, M ≈ a few evenings, L ≈ a couple of weekends.
 
-The **lookaround track (L1→L2) is short and independent**, so it can ship first as a quick win. The **anchor track (
-A1→A5)** is the larger piece.
+Per decision 1, everything marked 3.2 ships in **one release**. The **lookaround track (L1→L2)** is short and
+independent, so merge it first. The **anchor track (A1→A5)** is the larger piece. Release 3.2 once C1 is merged.
 
 ---
 
@@ -174,7 +174,7 @@ transfers. `unionRange` with `max = Integer.MAX_VALUE` and `-1` must terminate.
 * Builds `IdentityHashMap<Node, Transfer>` bottom-up using the table from the analysis document:
 
   | Node | Transfer |
-    |---|---|
+      |---|---|
   | `FinalSymbol("")` | `IDENTITY` |
   | `FinalSymbol` (non-empty), `SymbolSet` | `CHAR` |
   | `AnchorNode` `^` / `$` | `CARET` / `DOLLAR` |
@@ -329,9 +329,26 @@ image(aState) &aNeed)==0)throw DeadEnd;
   over-approximation, or when the `GENERATION_MINIMUM_REPETITION` configuration makes every count infeasible.
   `RgxGen.generate()` catches it and restarts, up to `ANCHOR_MAX_RESTARTS = 100`, an internal constant. After that,
   throw `RgxGenGenerationException` (new, `extends RuntimeException`) with a message that names the likely cause.
-* **Subclass hooks.** `GenerationVisitorCaseInsensitive` overrides `visit(SymbolSet)` and `visit(FinalSymbol)`. To keep
-  state handling in one place, make those two methods in the base class `final` and have them call protected hooks,
-  `emitSymbolSet(node)` and `emitFinalSymbol(node)`. The case-insensitive subclass overrides the hooks instead.
+* **Subclass contract (decision 6: leaf methods stay public and overridable).** `GenerationVisitorCaseInsensitive`, and
+  possibly user subclasses, override `visit(SymbolSet)` and `visit(FinalSymbol)`. These methods stay non-final. The
+  anchor-state step goes into one protected helper:
+
+  ```java
+  /** Advances the anchor state for a leaf; throws DeadEnd if infeasible. No-op when aAnalysis == null. */
+  protected final void advanceState(Node leaf) { ... }
+  ```
+
+    * The base `visit(SymbolSet)`, `visit(FinalSymbol)` and `visit(AnchorNode)` call `advanceState(node)` first, then
+      emit.
+    * `GenerationVisitorCaseInsensitive` keeps its overrides and adds a single `advanceState(node)` call at the top of
+      each. Alternatively it calls `super`, but today it does not delegate, so the explicit call is simpler.
+    * Javadoc on both methods: *"Overriding implementations must call `advanceState(node)` before emitting, otherwise
+      anchors (`^`, `$`) are not honoured."*
+    * **Safety net:** a subclass that forgets the call still produces anchor-unaware output, exactly today's behaviour,
+      so nothing regresses. In addition, `RgxGen.generate()` asserts at the end that `aState` is consistent with the
+      emitted length when the analysis is present (`S0`/`E0` ⇔ empty). This catches a missed call in tests.
+    * Add a test with a custom `GenerationVisitor` subclass that calls `advanceState` (it works) and one that doesn't (
+      it falls back without crashing).
 * **`NotMatchingGenerationVisitor`** extends `GenerationVisitor` but must **not** be guided. `GenerationVisitorBuilder`
   passes `null` analysis for not-matching visitors.
 * `GenerationVisitorBuilder.withAnchorAnalysis(AnchorAnalysis)`, called by `RgxGen.generate()`.
@@ -568,33 +585,33 @@ A new pass, `analysis/LookaroundFolder`, runs after parsing and before the analy
 
 ## 7. File-level change summary
 
-| File                                                                | Change                                                               | PR             |
-|---------------------------------------------------------------------|----------------------------------------------------------------------|----------------|
-| `testutil/RegexOracle.java`                                         | **new**                                                              | P0             |
-| `AssertionsOracleTests.java`, `data/LookaroundPatterns.java`        | **new**                                                              | P0             |
-| `data/DollarAndCaretPatterns.java`                                  | fix 4 entries, uncomment 2                                           | P0             |
-| `LookaroundTests.java`, `RegressionTests.java`                      | `matches()`, new regressions                                         | P0             |
-| `analysis/AnchorState.java`, `Transfer.java`, `TransferPowers.java` | **new**                                                              | A1             |
-| `analysis/AnchorAnalysis.java`                                      | **new**                                                              | A2             |
-| `parsing/NodeTreeBuilder.java`                                      | `default boolean containsAnchors()`, `containsLookarounds()`         | A2, L1         |
-| `parsing/dflt/DefaultTreeBuilder.java`                              | flags; relax `verifyStartEndMarkerConsistency`; lookaround node      | A2, L1         |
-| `RgxGen.java`                                                       | analysis, feasibility check, retry loops, verifier, lazy `PathGraph` | A2, A3, L2, C1 |
-| `visitors/GenerationVisitor.java`                                   | state/need fields, guided rules, final leaf methods + hooks          | A3             |
-| `visitors/GenerationVisitorCaseInsensitive.java`                    | override hooks instead of `visit`                                    | A3             |
-| `visitors/GenerationVisitorBuilder.java`                            | `withAnchorAnalysis`                                                 | A3             |
-| `visitors/NotMatchingGenerationVisitor.java`                        | lookaround no-op, drop `NotSymbol` logic                             | L1             |
-| `visitors/UniqueValuesCountingVisitor.java`                         | matrix counting when anchors are present                             | A4             |
-| `visitors/UniqueGenerationVisitor.java`                             | lookaround `""`, static pruning                                      | L1, A5         |
-| `iterators/FilteringStringIterator.java`                            | **new**                                                              | L2 / A5        |
-| `nodes/Lookaround.java`                                             | **new**                                                              | L1             |
-| `nodes/NotSymbol.java`, `parsing/NodeCreator.java`                  | deprecate; `default lookaround(...)`                                 | L1             |
-| `visitors/NodeVisitor.java`                                         | `default void visit(Lookaround)`                                     | L1             |
-| `config/RgxGenOption.java`                                          | `LOOKAROUND_MAX_ATTEMPTS`, `UNIQUE_MAX_CONSECUTIVE_REJECTIONS`       | L2, A5         |
-| `RgxGenGenerationException.java`                                    | **new**                                                              | A3 / L2        |
-| `lineages/optimization/*`, `testdata/optimizable-marks`             | **delete**                                                           | C1             |
-| `README.md`                                                         | anchors, lookarounds, options, limitations                           | C1             |
-| `iterators/*` (Permutations, IncrementalLength, Choice)             | contextual variants                                                  | B1             |
-| `analysis/LookaroundFolder.java`, `nodes/WindowNode.java`           | **new**                                                              | L3             |
+| File                                                                | Change                                                                | PR             |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------|----------------|
+| `testutil/RegexOracle.java`                                         | **new**                                                               | P0             |
+| `AssertionsOracleTests.java`, `data/LookaroundPatterns.java`        | **new**                                                               | P0             |
+| `data/DollarAndCaretPatterns.java`                                  | fix 4 entries, uncomment 2                                            | P0             |
+| `LookaroundTests.java`, `RegressionTests.java`                      | `matches()`, new regressions                                          | P0             |
+| `analysis/AnchorState.java`, `Transfer.java`, `TransferPowers.java` | **new**                                                               | A1             |
+| `analysis/AnchorAnalysis.java`                                      | **new**                                                               | A2             |
+| `parsing/NodeTreeBuilder.java`                                      | `default boolean containsAnchors()`, `containsLookarounds()`          | A2, L1         |
+| `parsing/dflt/DefaultTreeBuilder.java`                              | flags; relax `verifyStartEndMarkerConsistency`; lookaround node       | A2, L1         |
+| `RgxGen.java`                                                       | analysis, feasibility check, retry loops, verifier, lazy `PathGraph`  | A2, A3, L2, C1 |
+| `visitors/GenerationVisitor.java`                                   | state/need fields, guided rules, `protected final advanceState(Node)` | A3             |
+| `visitors/GenerationVisitorCaseInsensitive.java`                    | call `advanceState(node)` in its leaf overrides                       | A3             |
+| `visitors/GenerationVisitorBuilder.java`                            | `withAnchorAnalysis`                                                  | A3             |
+| `visitors/NotMatchingGenerationVisitor.java`                        | lookaround no-op, drop `NotSymbol` logic                              | L1             |
+| `visitors/UniqueValuesCountingVisitor.java`                         | matrix counting when anchors are present                              | A4             |
+| `visitors/UniqueGenerationVisitor.java`                             | lookaround `""`, static pruning                                       | L1, A5         |
+| `iterators/FilteringStringIterator.java`                            | **new**                                                               | L2 / A5        |
+| `nodes/Lookaround.java`                                             | **new**                                                               | L1             |
+| `nodes/NotSymbol.java`, `parsing/NodeCreator.java`                  | deprecate; `default lookaround(...)`                                  | L1             |
+| `visitors/NodeVisitor.java`                                         | `default void visit(Lookaround)`                                      | L1             |
+| `config/RgxGenOption.java`                                          | `LOOKAROUND_MAX_ATTEMPTS`, `UNIQUE_MAX_CONSECUTIVE_REJECTIONS`        | L2, A5         |
+| `RgxGenGenerationException.java`                                    | **new**                                                               | A3 / L2        |
+| `lineages/optimization/*`, `testdata/optimizable-marks`             | **delete**                                                            | C1             |
+| `README.md`                                                         | anchors, lookarounds, options, limitations                            | C1             |
+| `iterators/*` (Permutations, IncrementalLength, Choice)             | contextual variants                                                   | B1             |
+| `analysis/LookaroundFolder.java`, `nodes/WindowNode.java`           | **new**                                                               | L3             |
 
 ---
 
@@ -621,25 +638,25 @@ flowchart TB
 
 ## 9. Risks and mitigations
 
-| Risk                                                                            | Impact                                                | Mitigation                                                                                                                                                                    |
-|---------------------------------------------------------------------------------|-------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Guided generation changes seeded output for existing users                      | Broken user snapshot tests                            | Ground rule 2 plus the "first draw, then re-draw" rule. Only patterns with anchors can change, and those were producing invalid values anyway. Mention in the release notes.  |
-| `GroupRef` over-approximation leads to dead ends                                | Exception on rare patterns                            | Runtime check + restart (`DeadEnd`), bounded, then a clear exception. Covered by `REUSE_IN_GROUP_*` cases.                                                                    |
-| `java.util.regex` verifier disagrees with RgxGen options (dot, whitespace)      | Spurious retries / exceptions with lookarounds        | Flags derived from options (`DOTALL`, `CASE_INSENSITIVE`); document whitespace; L3 removes verification for foldable cases.                                                   |
-| Very restrictive lookarounds are slow under T1                                  | Latency or exception                                  | `LOOKAROUND_MAX_ATTEMPTS` is configurable; the exception says why; L3 handles bounded cases exactly.                                                                          |
-| Unique iteration starvation (A5 filter)                                         | Iteration ends early                                  | Option-controlled guard, documented; B1 removes it for anchors.                                                                                                               |
-| Public API drift (`NodeVisitor`, `NodeCreator`)                                 | Compile break for users with custom visitors/creators | Only `default` methods; deprecate `NotSymbol` instead of removing it.                                                                                                         |
-| Making `visit(SymbolSet)` / `visit(FinalSymbol)` `final` in `GenerationVisitor` | Breaks users who subclass it                          | It's public but not documented as an extension point. Accept for 3.2 with a release note, or keep them non-final and document "call `super` or `advanceState()`". **Decide.** |
+| Risk                                                                                      | Impact                                                | Mitigation                                                                                                                                                                                                                              |
+|-------------------------------------------------------------------------------------------|-------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Guided generation changes seeded output for existing users                                | Broken user snapshot tests                            | Ground rule 2 plus the "first draw, then re-draw" rule. Only patterns with anchors can change, and those were producing invalid values anyway. Mention in the release notes.                                                            |
+| `GroupRef` over-approximation leads to dead ends                                          | Exception on rare patterns                            | Runtime check + restart (`DeadEnd`), bounded, then a clear exception. Covered by `REUSE_IN_GROUP_*` cases.                                                                                                                              |
+| `java.util.regex` verifier disagrees with RgxGen options (dot, whitespace)                | Spurious retries / exceptions with lookarounds        | Flags derived from options (`DOTALL`, `CASE_INSENSITIVE`); document whitespace; L3 removes verification for foldable cases.                                                                                                             |
+| Very restrictive lookarounds are slow under T1                                            | Latency or exception                                  | `LOOKAROUND_MAX_ATTEMPTS` is configurable; the exception says why; L3 handles bounded cases exactly.                                                                                                                                    |
+| Unique iteration starvation (A5 filter)                                                   | Iteration ends early                                  | Option-controlled guard, documented; B1 removes it for anchors.                                                                                                                                                                         |
+| Public API drift (`NodeVisitor`, `NodeCreator`)                                           | Compile break for users with custom visitors/creators | Only `default` methods; deprecate `NotSymbol` instead of removing it.                                                                                                                                                                   |
+| A subclass of `GenerationVisitor` overrides a leaf `visit` without calling `advanceState` | Anchors silently ignored for that subclass            | **Decided: leaf methods stay public and overridable.** Javadoc contract + release note. A missed call degrades to today's behaviour (no crash, no regression); a test-time consistency assertion catches it in RgxGen's own subclasses. |
 
 ---
 
-## 10. Decisions for you before starting
+## 10. Decisions (resolved 2026-11-28)
 
-1. **Release split.** Ship L1+L2 (#63) as 3.2 on its own and the anchors as 3.3? Or everything in 3.2? The plan works
-   either way; the lookaround track is about a third of the anchor track.
-2. **Default `LOOKAROUND_MAX_ATTEMPTS`:** 1000 is proposed. Higher is friendlier; lower fails faster.
-3. **Starvation behaviour in unique iteration:** stop silently (proposed, matching `hasNext()` semantics) or throw.
-4. **`$` and the trailing newline:** strict end (proposed, sound and simple), or add the 5th state so `a$\n?` can also
-   produce `"a\n"`.
-5. **`PathGraph`:** keep as a public debugging tool (proposed) or move it to tests.
-6. **`final` leaf methods in `GenerationVisitor`:** see the last row of §9.
+| # | Question                                    | Decision                            | Effect on the plan                                                                                                                                                                             |
+|---|---------------------------------------------|-------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 1 | Release split                               | **All in one release (3.2).**       | P0, L1, L2, A1–A5 and C1 ship together in 3.2. Merge order on `dev` stays as in §1 so each PR stays green and reviewable; nothing is released in between. B1 and L3 remain 3.3.                |
+| 2 | Default `LOOKAROUND_MAX_ATTEMPTS`           | **1000**                            | As specified in §4.2.                                                                                                                                                                          |
+| 3 | Unique-iteration starvation                 | **Stop silently**                   | `FilteringStringIterator.hasNext()` returns `false` once `UNIQUE_MAX_CONSECUTIVE_REJECTIONS` is reached. Document in the README "Limitations" section and in the javadoc of `iterateUnique()`. |
+| 4 | `$` and the trailing newline                | **Strict end of input**             | `$` never generates a trailing `\n` variant; no 5th state. Note it in the README "Anchors" section.                                                                                            |
+| 5 | `PathGraph`                                 | **Keep as a public debugging tool** | Built lazily in `getPathGraph()` (C1); `GraphOptimizer`/`NodePosition` still deleted.                                                                                                          |
+| 6 | Leaf `visit` methods in `GenerationVisitor` | **Keep public and overridable**     | No `final`. State handling goes through `protected final advanceState(Node)`, which overriding methods must call (see §3.3, §9).                                                               |
