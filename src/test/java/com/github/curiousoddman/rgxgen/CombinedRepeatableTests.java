@@ -27,12 +27,19 @@ public class CombinedRepeatableTests extends CombinedTestTemplate<TestPattern> {
     @ParameterizedTest(name = "{1}: {0}")
     @MethodSource("getPatterns")
     public void generateTest(int aSeed, TestPattern testPattern) {
-        GenerationVisitor generationVisitor = GenerationVisitor.builder()
-                .withRandom(TestingUtilities.newRandom(aSeed))
-                .get();
-        getOrCreateNode(testPattern).visit(generationVisitor);
-        boolean result = isValidGenerated(testPattern, generationVisitor.getString(), 0);
-        assertTrue(result, "Text: '" + generationVisitor.getString() + "'does not match pattern " + testPattern.getPattern());
+        String generated;
+        if (testPattern.hasLookarounds()) {
+            // Lookarounds are zero-width: the visitor ignores them and RgxGen verifies the generated values
+            generated = RgxGen.parse(testPattern.getPattern()).generate(TestingUtilities.newRandom(aSeed));
+        } else {
+            GenerationVisitor generationVisitor = GenerationVisitor.builder()
+                    .withRandom(TestingUtilities.newRandom(aSeed))
+                    .get();
+            getOrCreateNode(testPattern).visit(generationVisitor);
+            generated = generationVisitor.getString();
+        }
+        boolean result = isValidGenerated(testPattern, generated, 0);
+        assertTrue(result, "Text: '" + generated + "'does not match pattern " + testPattern.getPattern());
     }
 
     @ParameterizedTest(name = "{1}: {0}")

@@ -4,14 +4,14 @@ import com.github.curiousoddman.rgxgen.RgxGen;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class InfiniteGenerateTests {
     private static final int ITERATIONS = 100;
@@ -23,10 +23,20 @@ public class InfiniteGenerateTests {
                 Arguments.of("a.*", false),
                 Arguments.of("a+", false),
                 Arguments.of("za*", false),
-                Arguments.of("za+", false),
-                Arguments.of("foo(?!bar)", true),
-                Arguments.of("(?<!not)foo", true)
+                Arguments.of("za+", false)
         );
+    }
+
+    /**
+     * Lookarounds are zero-width (since 3.2): these patterns have exactly one value.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"foo(?!bar)", "(?<!not)foo"})
+    public void negativeLookaroundsHaveSingleValueTest(String aRegex) {
+        StringIterator stringIterator = RgxGen.parse(aRegex).iterateUnique();
+        assertTrue(stringIterator.hasNext());
+        assertEquals("foo", stringIterator.next());
+        assertFalse(stringIterator.hasNext());
     }
 
 

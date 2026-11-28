@@ -84,4 +84,15 @@ public interface NodeVisitor {
     void visit(Group node);
 
     void visit(AnchorNode anchorNode);
+
+    /**
+     * Visits a {@link Lookaround} node.
+     * <p>
+     * Lookarounds are zero-width assertions, so the default implementation does nothing.
+     * Added in 3.2 as a default method to keep existing custom visitors source compatible.
+     *
+     * @param node the {@link Lookaround} node to visit
+     */
+    default void visit(Lookaround node) {
+    }
 }

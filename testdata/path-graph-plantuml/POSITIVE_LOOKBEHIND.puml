@@ -1,6 +1,6 @@
 @startuml
 title
-""Pattern: `(?<=foo)bar`""
+""Pattern: `[fo]{3}(?<=foo)bar`""
 end title
 
 skinparam rectangle {
@@ -9,16 +9,23 @@ skinparam rectangle {
   FontStyle bold
 }
 
-component """BEGIN""" as node_BEGIN_2
-component """END""" as node_END_3
+component """BEGIN""" as node_BEGIN_4
+component """END""" as node_END_5
 
-rectangle "Sequence: (?<=foo)bar" {
-  component """FinalSymbol(foo)""" as node_AST_0
-  component """FinalSymbol(bar)""" as node_AST_1
+rectangle "Sequence: [fo]{3}(?<=foo)bar" {
+  rectangle "Repeat: [fo]{3} 		 {3..3}" {
+    component """Repeat([fo]{3})""" as node_REPEAT_ENTRY_0 <<repeat>>
+    component """SymbolSet([fo])""" as node_AST_1
+  }
+  component """Lookaround((?<=foo))""" as node_AST_2
+  component """FinalSymbol(bar)""" as node_AST_3
 }
 
-node_AST_0 --> node_AST_1
-node_BEGIN_2 --> node_AST_0
-node_AST_1 --> node_END_3
+node_REPEAT_ENTRY_0 --> node_AST_1 : 3
+node_AST_1 --> node_REPEAT_ENTRY_0
+node_REPEAT_ENTRY_0 --> node_AST_2
+node_AST_2 --> node_AST_3
+node_BEGIN_4 --> node_REPEAT_ENTRY_0
+node_AST_3 --> node_END_5
 }
 @enduml

@@ -36,6 +36,7 @@ public class DefaultNodeCreator implements NodeCreator {
     }
 
     @Override
+    @Deprecated(since = "3.2", forRemoval = true)
     public NotSymbol notSymbol(Node node) {
         return new NotSymbol(node.getPattern(), node);
     }

@@ -1,4 +1,4 @@
 Sequence[2]`(?<!not)foo`
-  NotSymbol{}`not`
+  Lookaround[NEGATIVE_LOOKBEHIND]`(?<!not)`
     FinalSymbol{'not'}
   FinalSymbol{'foo'}

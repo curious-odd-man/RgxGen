@@ -13,7 +13,7 @@ component """BEGIN""" as node_BEGIN_2
 component """END""" as node_END_3
 
 rectangle "Sequence: (?<!not)foo" {
-  component """NotSymbol(not)""" as node_AST_0
+  component """Lookaround((?<!not))""" as node_AST_0
   component """FinalSymbol(foo)""" as node_AST_1
 }
 

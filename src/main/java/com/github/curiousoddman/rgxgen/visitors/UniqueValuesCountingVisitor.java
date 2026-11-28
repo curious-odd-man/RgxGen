@@ -148,6 +148,15 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
     }
 
     /**
+     * Lookarounds are zero-width, so they are counted as an empty string.
+     * With lookarounds the estimation becomes an upper bound: some of the counted values do not satisfy the lookaround.
+     */
+    @Override
+    public void visit(Lookaround node) {
+        applyOrSkip(v -> Optional.of(v.add(BigInteger.ONE)));
+    }
+
+    /**
      * Provides an estimation of number of unique values that can be generated using pattern.
      *
      * @return unique values estimation or empty, if infinite

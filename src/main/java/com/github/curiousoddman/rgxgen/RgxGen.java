@@ -16,7 +16,9 @@ package com.github.curiousoddman.rgxgen;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
+import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
 import com.github.curiousoddman.rgxgen.lineages.PathGraph;
 import com.github.curiousoddman.rgxgen.lineages.PathGraphBuilder;
@@ -30,23 +32,33 @@ import java.math.BigInteger;
 import java.util.Optional;
 import java.util.Random;
 import java.util.random.RandomGenerator;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 
 /**
  * String values generator based on regular expression pattern
  */
 public class RgxGen {
+    private final String pattern;
     private final Node node;
     private final RgxGenProperties properties;
     private final PathGraph pathGraph;
+    /**
+     * Patterns with lookarounds are generated ignoring them, then verified with {@link #verifier}.
+     */
+    private final boolean hasLookarounds;
+    private Pattern verifier;
 
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
         if (nodeCreator == null) {
             nodeCreator = new DefaultNodeCreator();
         }
+        this.pattern = pattern;
         DefaultTreeBuilder defaultTreeBuilder = new DefaultTreeBuilder(pattern, nodeCreator, this.properties);
         node = defaultTreeBuilder.get();
+        hasLookarounds = defaultTreeBuilder.containsLookarounds();
         pathGraph = PathGraphBuilder.build(node);
     }
 
@@ -105,7 +117,13 @@ public class RgxGen {
     public StringIterator iterateUnique() {
         UniqueGenerationVisitor ugv = new UniqueGenerationVisitor(properties);
         node.visit(ugv);
-        return ugv.getUniqueStrings();
+        StringIterator uniqueStrings = ugv.getUniqueStrings();
+        if (hasLookarounds) {
+            Pattern p = verifier();
+            return new FilteringStringIterator(uniqueStrings, s -> p.matcher(s).matches(),
+                    RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS.getFromPropertiesOrDefault(properties));
+        }
+        return uniqueStrings;
     }
 
     /**
@@ -125,6 +143,23 @@ public class RgxGen {
      * @return generated string.
      */
     public String generate(RandomGenerator random) {
+        if (!hasLookarounds) {
+            return generateOnce(random);
+        }
+        Pattern p = verifier();
+        int maxAttempts = lookaroundMaxAttempts();
+        for (int i = 0; i < maxAttempts; i++) {
+            String candidate = generateOnce(random);
+            if (p.matcher(candidate).matches()) {
+                return candidate;
+            }
+        }
+        throw new RgxGenGenerationException("Could not generate a value satisfying the lookarounds of '" + pattern + "' in " + maxAttempts
+                + " attempts. The lookarounds might be contradictory, or too restrictive - consider increasing "
+                + "RgxGenOption.LOOKAROUND_MAX_ATTEMPTS.");
+    }
+
+    private String generateOnce(RandomGenerator random) {
         GenerationVisitor gv = GenerationVisitor.builder()
                 .withRandom(random)
                 .withProperties(properties)
@@ -150,11 +185,61 @@ public class RgxGen {
      * @return generated string.
      */
     public String generateNotMatching(RandomGenerator random) {
+        if (!hasLookarounds) {
+            return generateNotMatchingOnce(random);
+        }
+        Pattern p = verifier();
+        int maxAttempts = lookaroundMaxAttempts();
+        // A value generated ignoring the lookarounds that fails verification is a plausible not matching value:
+        // it satisfies everything but the lookarounds.
+        for (int i = 0; i < maxAttempts; i++) {
+            String candidate = generateOnce(random);
+            if (!p.matcher(candidate).matches()) {
+                return candidate;
+            }
+        }
+        for (int i = 0; i < maxAttempts; i++) {
+            String candidate = generateNotMatchingOnce(random);
+            if (!p.matcher(candidate).matches()) {
+                return candidate;
+            }
+        }
+        throw new RgxGenGenerationException("Could not generate a value not matching '" + pattern + "' in " + maxAttempts + " attempts.");
+    }
+
+    private String generateNotMatchingOnce(RandomGenerator random) {
         GenerationVisitor nmgv = NotMatchingGenerationVisitor.builder()
                 .withRandom(random)
                 .get();
         node.visit(nmgv);
         return nmgv.getString();
+    }
+
+    private int lookaroundMaxAttempts() {
+        return RgxGenOption.LOOKAROUND_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
+    }
+
+    /**
+     * @return java.util.regex pattern used to verify generated values of patterns with lookarounds
+     */
+    private Pattern verifier() {
+        if (verifier == null) {
+            int flags = 0;
+            if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(properties)) {
+                flags |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+            }
+            if (RgxGenOption.DOT_MATCHES_ONLY.getFromProperties(properties).isPresent()) {
+                // User explicitly defined what '.' generates - do not reject line terminators chosen by the user
+                flags |= Pattern.DOTALL;
+            }
+            try {
+                verifier = Pattern.compile(pattern, flags);
+            } catch (PatternSyntaxException e) {
+                throw new RgxGenGenerationException("Pattern with lookarounds must be a valid java.util.regex pattern to verify generated values: "
+                        + e.getMessage());
+            }
+        }
+        return verifier;
     }
 
     public void visit(NodeVisitor customVisitor) {

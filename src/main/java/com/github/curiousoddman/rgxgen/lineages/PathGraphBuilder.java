@@ -266,6 +266,11 @@ public class PathGraphBuilder implements NodeVisitor {
         pushTerminal(node);
     }
 
+    @Override
+    public void visit(Lookaround node) {
+        pushTerminal(node);
+    }
+
     // -------------------------------------------------------------------------
     // Group  (transparent wrapper – still gets its own cluster for visual grouping)
     // -------------------------------------------------------------------------

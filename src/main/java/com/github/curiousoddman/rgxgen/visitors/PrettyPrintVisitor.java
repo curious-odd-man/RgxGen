@@ -97,6 +97,12 @@ public class PrettyPrintVisitor implements NodeVisitor {
     }
 
     @Override
+    public void visit(Lookaround node) {
+        appendLine(node);
+        visitChildren(node);
+    }
+
+    @Override
     public void visit(GroupRef node) {
         appendLine(node);
         visitChildren(node);

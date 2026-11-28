@@ -41,6 +41,7 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
 
     private Node aNode;
     private int aNextGroupIndex = 1;
+    private boolean containsLookarounds = false;
 
     /**
      * Default implementation of parser and NodeTreeBuilder.
@@ -208,8 +209,11 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
 
         Node node = sequenceOrNot(startPos, nodes, choices, isChoice, captureGroupIndex);
 
-        if (groupType.isNegative()) {
-            return nodeCreator.notSymbol(node);
+        if (groupType.isLookaround()) {
+            containsLookarounds = true;
+            Node lookaround = nodeCreator.lookaround(aCharIterator.substringToCurrPos(startPos), groupType, node);
+            aNodesStartPos.put(lookaround, startPos);
+            return lookaround;
         } else {
             return node;
         }
@@ -611,7 +615,8 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             case '?' -> nodeCreator.repeat(aCharIterator.substringToCurrPos(startPos), repeatNode, 0, 1);
             case '+' -> nodeCreator.repeatMinimum(aCharIterator.substringToCurrPos(startPos), repeatNode, 1);
             case '{' -> handleRepeatInCurvyBraces(startPos, repeatNode);
-            default -> throw new RgxGenParseException("Unknown repetition character '" + c + '\'' + aCharIterator.context());
+            default ->
+                    throw new RgxGenParseException("Unknown repetition character '" + c + '\'' + aCharIterator.context());
         };
 
         aNodesStartPos.put(node, startPos);
@@ -745,5 +750,11 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             build();
         }
         return aNode;
+    }
+
+    @Override
+    public boolean containsLookarounds() {
+        get();
+        return containsLookarounds;
     }
 }

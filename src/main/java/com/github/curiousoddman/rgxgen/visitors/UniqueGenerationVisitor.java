@@ -135,6 +135,14 @@ public class UniqueGenerationVisitor implements NodeVisitor {
 
     }
 
+    /**
+     * Lookarounds are zero-width: they contribute an empty string. Values are verified against the pattern by {@code RgxGen}.
+     */
+    @Override
+    public void visit(Lookaround node) {
+        aIterators.add(new SingleValueIteratorSupplier(""));
+    }
+
     public StringIterator getUniqueStrings() {
         return aIterators.get(0)
                 .get();

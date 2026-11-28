@@ -104,6 +104,13 @@ public class GenerationVisitor implements NodeVisitor {
 
     }
 
+    /**
+     * Lookarounds are zero-width: nothing is generated. Generated values are verified against the pattern by {@code RgxGen}.
+     */
+    @Override
+    public void visit(Lookaround node) {
+    }
+
     public String getString() {
         return aStringBuilder.toString();
     }

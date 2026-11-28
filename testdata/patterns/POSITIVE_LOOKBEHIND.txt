@@ -1,3 +1,6 @@
-Sequence[2]`(?<=foo)bar`
-  FinalSymbol{'foo'}
+Sequence[3]`[fo]{3}(?<=foo)bar`
+  Repeat[3]`[fo]{3}`
+    SymbolSet{originalMatchType=POSITIVE, positiveGenerationChars=RgxGenCharsDefinition{rangeList=[], characters=[f, o]}, negativeMatchExclusion=null, isAscii=true, symbolRanges=[], symbols=[f, o]} `[fo]`
+  Lookaround[POSITIVE_LOOKBEHIND]`(?<=foo)`
+    FinalSymbol{'foo'}
   FinalSymbol{'bar'}

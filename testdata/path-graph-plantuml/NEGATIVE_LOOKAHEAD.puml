@@ -14,7 +14,7 @@ component """END""" as node_END_3
 
 rectangle "Sequence: foo(?!bar)" {
   component """FinalSymbol(foo)""" as node_AST_0
-  component """NotSymbol(bar)""" as node_AST_1
+  component """Lookaround((?!bar))""" as node_AST_1
 }
 
 node_AST_0 --> node_AST_1

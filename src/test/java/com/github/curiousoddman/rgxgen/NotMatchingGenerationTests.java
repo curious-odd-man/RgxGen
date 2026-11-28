@@ -2,6 +2,7 @@ package com.github.curiousoddman.rgxgen;
 
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
+import com.github.curiousoddman.rgxgen.model.GroupType;
 import com.github.curiousoddman.rgxgen.model.MatchType;
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.nodes.*;
@@ -42,7 +43,7 @@ public class NotMatchingGenerationTests {
                 )},
                 {"foo(?!bar)", new Sequence("foo(?!bar)",
                         new FinalSymbol("foo"),
-                        new NotSymbol("bar", new FinalSymbol("bar"))
+                        new Lookaround("(?!bar)", GroupType.NEGATIVE_LOOKAHEAD, new FinalSymbol("bar"))
                 )}
         });
     }

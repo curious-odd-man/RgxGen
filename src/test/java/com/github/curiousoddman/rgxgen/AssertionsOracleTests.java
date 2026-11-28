@@ -142,21 +142,18 @@ public class AssertionsOracleTests {
 
     @Nested
     class Lookarounds {
-        @Disabled("Enabled by PR L2: verify and retry")
         @ParameterizedTest
         @EnumSource(LookaroundPatterns.class)
         void generatedValuesMatch(LookaroundPatterns p) {
             assertAllGeneratedMatch(RgxGen.parse(p.getPattern()), p.getPattern(), GENERATIONS, 42);
         }
 
-        @Disabled("Enabled by PR L2: verify and retry")
         @ParameterizedTest
         @EnumSource(LookaroundPatterns.class)
         void uniqueValuesMatch(LookaroundPatterns p) {
             collectUnique(RgxGen.parse(p.getPattern()), p.getPattern(), 200);
         }
 
-        @Disabled("Enabled by PR L2: verify and retry")
         @ParameterizedTest
         @EnumSource(LookaroundPatterns.class)
         void notMatchingValuesDoNotMatch(LookaroundPatterns p) {
@@ -169,15 +166,13 @@ public class AssertionsOracleTests {
             }
         }
 
-        @Disabled("Enabled by PR L2: verify and retry")
         @ParameterizedTest
         @EnumSource(LookaroundPatterns.Unsatisfiable.class)
         void unsatisfiableLookaroundsThrow(LookaroundPatterns.Unsatisfiable p) {
             RgxGen rgxGen = RgxGen.parse(p.getPattern());
-            assertThrows(RuntimeException.class, rgxGen::generate);
+            assertThrows(RgxGenGenerationException.class, rgxGen::generate);
         }
 
-        @Disabled("Enabled by PR L2: verify and retry")
         @ParameterizedTest
         @ValueSource(strings = {"(?!B)[AB]", "[AB](?<!A)", "(?=a)[ab]{2}", "[ab](?<=b)[ab]", "(?!ab)[ab]{2}"})
         void uniqueValuesAreTheTruth(String pattern) {

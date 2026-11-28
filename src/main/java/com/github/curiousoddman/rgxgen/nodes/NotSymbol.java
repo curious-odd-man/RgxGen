@@ -19,6 +19,11 @@ package com.github.curiousoddman.rgxgen.nodes;
 import com.github.curiousoddman.rgxgen.nodes.type.SingleChildNode;
 import com.github.curiousoddman.rgxgen.visitors.NodeVisitor;
 
+/**
+ * @deprecated Used to represent negative lookarounds, which were wrongly generated as non-matching text.
+ * Since 3.2 lookarounds are represented by the zero-width {@link Lookaround} node.
+ */
+@Deprecated(since = "3.2", forRemoval = true)       // TODO
 public class NotSymbol extends Node implements SingleChildNode {
     private final Node aNode;
 

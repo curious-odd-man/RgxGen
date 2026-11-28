@@ -1,7 +1,6 @@
 package com.github.curiousoddman.rgxgen;
 
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -16,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Note: a positive lookahead at the very end (`foo(?=b)`) or a positive lookbehind at the very start (`(?<=foo)bar`)
  * can never fully match anything - see {@code LookaroundPatterns.Unsatisfiable}.
  */
-@Disabled("Enabled by PR L2: verify and retry")
 public class LookaroundTests {
     public static Stream<Arguments> getTestData() {
         return Stream.of(

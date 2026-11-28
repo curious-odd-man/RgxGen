@@ -95,6 +95,28 @@ public class RgxGenOption<T> {
      */
     public static final RgxGenOption<List<WhitespaceChar>> WHITESPACE_DEFINITION = new RgxGenOption<>("whitespace.matches", Arrays.asList(WhitespaceChar.SPACE, WhitespaceChar.TAB));
 
+    /**
+     * Maximum number of attempts to generate a value for a pattern with lookarounds ({@code (?=...)}, {@code (?!...)},
+     * {@code (?<=...)}, {@code (?<!...)}).
+     * <p>
+     * Lookarounds are zero-width assertions. RgxGen generates a candidate value ignoring them and then verifies it with
+     * {@link java.util.regex.Pattern}. If none of the attempts satisfies the pattern, a
+     * {@link com.github.curiousoddman.rgxgen.RgxGenGenerationException} is thrown.
+     * Very restrictive lookarounds might need a higher value.
+     *
+     * @defaultValue 1000
+     */
+    public static final RgxGenOption<Integer> LOOKAROUND_MAX_ATTEMPTS = new RgxGenOption<>("generation.lookaround.max.attempts", 1000);
+
+    /**
+     * Unique values iteration for patterns with lookarounds or with anchors ({@code ^}, {@code $}) in the middle of the
+     * pattern might need to skip values that do not match. This option limits how many values in a row can be skipped.
+     * When the limit is reached, the iteration stops: {@code hasNext()} returns {@code false}.
+     *
+     * @defaultValue 10000
+     */
+    public static final RgxGenOption<Integer> UNIQUE_MAX_CONSECUTIVE_REJECTIONS = new RgxGenOption<>("generation.unique.max.rejections", 10_000);
+
 
     private final String key;
     private final T defaultValue;

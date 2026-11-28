@@ -27,4 +27,15 @@ public interface NodeTreeBuilder {
      * @return Root node for the parsed pattern
      */
     Node get();
+
+    /**
+     * Whether the parsed pattern contains lookarounds ({@code (?=...)}, {@code (?!...)}, {@code (?<=...)}, {@code (?<!...)}).
+     * Patterns with lookarounds are verified after generation.
+     * The default is {@code true}, which is always safe (only slower).
+     *
+     * @return true, if the pattern contains at least one lookaround
+     */
+    default boolean containsLookarounds() {
+        return true;
+    }
 }
