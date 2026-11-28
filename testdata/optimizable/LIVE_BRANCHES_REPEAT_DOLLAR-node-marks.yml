@@ -1,13 +1,13 @@
 # Pattern: (1$|x,){0,1}(2$|y,){0,1}
 - pattern: "1"
-  first: ALWAYS
+  first: SOMETIMES
   last: SOMETIMES
 - pattern: "x,"
-  first: ALWAYS
+  first: SOMETIMES
   last: SOMETIMES
 - pattern: "2"
   first: SOMETIMES
-  last: ALWAYS
+  last: SOMETIMES
 - pattern: "y,"
   first: SOMETIMES
-  last: ALWAYS
+  last: SOMETIMES

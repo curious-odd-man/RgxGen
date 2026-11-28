@@ -1,6 +1,6 @@
 # Pattern: (a)?(b)?(y)
 - pattern: "a"
-  first: ALWAYS
+  first: SOMETIMES
   last: NEVER
 - pattern: "b"
   first: SOMETIMES

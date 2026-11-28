@@ -1,9 +1,9 @@
 # Pattern: (1$|x,){0,1}(2$|y,)
 - pattern: "1"
-  first: ALWAYS
+  first: SOMETIMES
   last: NEVER
 - pattern: "x,"
-  first: ALWAYS
+  first: SOMETIMES
   last: NEVER
 - pattern: "2"
   first: SOMETIMES

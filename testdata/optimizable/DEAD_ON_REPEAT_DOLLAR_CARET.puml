@@ -34,12 +34,12 @@ node_AST_2 --> node_AST_3
 node_AST_5 --> node_AST_6
 node_CHOICE_1 --> node_AST_2
 node_CHOICE_1 --> node_AST_4
+node_CHOICE_1 --> node_AST_5
 node_REPEAT_ENTRY_0 --> node_CHOICE_1 : 1..3
-node_AST_3 --> node_END_8
+node_AST_3 --> node_REPEAT_ENTRY_0
 node_AST_4 --> node_REPEAT_ENTRY_0
 node_AST_6 --> node_REPEAT_ENTRY_0
 node_BEGIN_7 --> node_REPEAT_ENTRY_0
 node_REPEAT_ENTRY_0 --> node_END_8
-node_BEGIN_7 --> node_AST_5
 }
 @enduml

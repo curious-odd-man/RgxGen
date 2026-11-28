@@ -25,7 +25,7 @@ public class CaretAndDollarParsingTests {
                 new TestCase("xyz_end_alt_ab", "(xyz(a$|b$))"),
                 new TestCase("repeat_start_a", "(^a)+"), // Correctly matches first 'a' in string "aaaa"
                 new TestCase("repeat_end_b", "(b$)+"), // Correctly matches last b letter in "bbbb"
-                new TestCase("newline_a_end_then_b_start", "a$\n^b"), // Correctly matches a and b on different lines. Note, would not work without newline
+                new TestCase("newline_a_end_then_b_start", "a$\n^b"), // Parses, but matches nothing: RgxGen has no MULTILINE mode, so ^ is the start of input only
                 new TestCase("newline_a_then_b_start", "a\n^b"),
                 new TestCase("newline_a_end_then_b", "a$\nb"),
                 new TestCase("alt_a_newline_start_or_c", "(a\n^|c)"), // This pattern is good to go, since both parts may produce valid result
@@ -63,64 +63,9 @@ public class CaretAndDollarParsingTests {
                 new TestCase("", "$?", new TokenNotQuantifiableException("""
                         $ at\s
                         '$?'
-                          ^""")),
-
-                // Error PatternDoesNotMatchAnything
-                new TestCase("", "a$^b", new PatternDoesNotMatchAnythingException("""
-                        Start and end of line markers cannot be put together.
-                        'a$^b'
-                          ^""")),
-                new TestCase("", "$^", new PatternDoesNotMatchAnythingException("""
-                        Start and end of line markers cannot be put together.
-                        '$^'
-                         ^""")),
-                new TestCase("", "^^", new PatternDoesNotMatchAnythingException("""
-                        Start and end of line markers cannot be put together.
-                        '^^'
-                          ^""")),
-
-                new TestCase("", "a$b", new PatternDoesNotMatchAnythingException("""
-                        After dollar only new line is allowed!
-                        'a$b'
-                          ^""")),
-                new TestCase("", "a^b", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        'a^b'
-                          ^""")),
-                new TestCase("", "a^", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        'a^'
-                          ^""")),
-                new TestCase("", "$b", new PatternDoesNotMatchAnythingException("""
-                        After dollar only new line is allowed!
-                        '$b'
-                         ^""")),
-                new TestCase("", "(a^)", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        '(a^)'
-                           ^""")),
-
-                new TestCase("", "(a^|c^)", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        '(a^|c^)'
-                           ^""")),
-                new TestCase("", "(a^|c)", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        '(a^|c)'
-                           ^""")),      // Although this pattern will match 'c' letter - throw an exception, because from generation perspective a^ part is not valid.
-                new TestCase("", "(a^|c)\nx", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        '(a^|c)
-                        '
-                           ^""")),// Same as previous
-                new TestCase("", "(a)^x", new PatternDoesNotMatchAnythingException("""
-                        Before caret only new line is allowed!
-                        '(a)^x'
-                            ^""")),
-                new TestCase("", "x$(a)", new PatternDoesNotMatchAnythingException("""
-                        After dollar only new line is allowed!
-                        'x$(a)'
                           ^"""))
+                // Patterns that can never match (a$b, a^b, ...) are no longer rejected by the parser:
+                // RgxGen detects them with AnchorAnalysis - see AssertionsOracleTests.Anchors#anchorPlacementsAgreeWithJava
         );
     }
 

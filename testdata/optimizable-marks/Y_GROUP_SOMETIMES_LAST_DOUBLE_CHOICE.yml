@@ -4,10 +4,10 @@
   last: NEVER
 - pattern: "a"
   first: NEVER
-  last: SOMETIMES
+  last: NEVER
 - pattern: ""
   first: NEVER
-  last: SOMETIMES
+  last: NEVER
 - pattern: "b"
   first: NEVER
   last: ALWAYS

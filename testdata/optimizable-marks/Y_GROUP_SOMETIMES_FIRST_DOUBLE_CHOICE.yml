@@ -6,11 +6,11 @@
   first: ALWAYS
   last: NEVER
 - pattern: "b"
-  first: SOMETIMES
+  first: NEVER
   last: NEVER
 - pattern: ""
-  first: SOMETIMES
+  first: NEVER
   last: NEVER
 - pattern: "y"
-  first: SOMETIMES
+  first: NEVER
   last: ALWAYS

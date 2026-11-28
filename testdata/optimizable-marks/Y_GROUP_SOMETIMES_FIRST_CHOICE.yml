@@ -6,5 +6,5 @@
   first: ALWAYS
   last: NEVER
 - pattern: "y"
-  first: SOMETIMES
+  first: NEVER
   last: ALWAYS

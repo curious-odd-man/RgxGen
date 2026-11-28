@@ -7,7 +7,7 @@
   last: SOMETIMES
 - pattern: "2"
   first: NEVER
-  last: ALWAYS
+  last: SOMETIMES
 - pattern: "y,"
   first: NEVER
-  last: ALWAYS
+  last: SOMETIMES

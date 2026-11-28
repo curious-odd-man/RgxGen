@@ -38,4 +38,15 @@ public interface NodeTreeBuilder {
     default boolean containsLookarounds() {
         return true;
     }
+
+    /**
+     * Whether the parsed pattern contains {@code ^} or {@code $} anchors.
+     * Patterns with anchors are analysed so that generated values honour them.
+     * The default is {@code true}, which is always safe (only slower).
+     *
+     * @return true, if the pattern contains at least one anchor
+     */
+    default boolean containsAnchors() {
+        return true;
+    }
 }

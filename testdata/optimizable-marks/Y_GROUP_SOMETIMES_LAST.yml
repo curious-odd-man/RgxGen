@@ -4,4 +4,4 @@
   last: SOMETIMES
 - pattern: "a"
   first: NEVER
-  last: ALWAYS
+  last: SOMETIMES

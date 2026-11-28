@@ -94,12 +94,28 @@ public class AssertionsOracleTests {
             assertEquals(Optional.of(BigInteger.valueOf(p.getUniqueValues().size())), estimation);
         }
 
-        @Disabled("Enabled by PR A2: anchor analysis")
         @ParameterizedTest
         @EnumSource(DollarAndCaretPatterns.MatchingNothing.class)
         void matchesNothing(DollarAndCaretPatterns.MatchingNothing p) {
             assertTrue(bruteForce(p.getPattern(), literalAlphabet(p.getPattern()), 4).isEmpty());
             assertThrows(PatternDoesNotMatchAnythingException.class, () -> RgxGen.parse(p.getPattern()));
+        }
+
+        /**
+         * Patterns that the parser used to accept or reject by looking at the characters around ^ and $.
+         * Now RgxGen must reject exactly those that java.util.regex cannot match (no MULTILINE mode).
+         */
+        @ParameterizedTest
+        @ValueSource(strings = {"a$\n^b", "a\n^b", "a$\nb", "(a\n^|c)", "(a$|c)\nx", "a$^b", "$^", "^^", "a$b", "a^b", "a^",
+                "$b", "(a^)", "(a^|c^)", "(a^|c)", "(a^|c)\nx", "(a)^x", "x$(a)", "a$\n", "a$\r\n", "a$\n\n", "(^a)+", "(b$)+",
+                "a$b?", "a$(b)?", "x?^a", "(x|)^a", "a$(|b)c*"})
+        void anchorPlacementsAgreeWithJava(String pattern) {
+            Set<String> truth = bruteForce(pattern, literalAlphabet(pattern) + "\n\r", 4);
+            if (truth.isEmpty()) {
+                assertThrows(PatternDoesNotMatchAnythingException.class, () -> RgxGen.parse(pattern), () -> "Java matches nothing for " + pattern);
+            } else {
+                assertDoesNotThrow(() -> RgxGen.parse(pattern), () -> "Java matches " + truth + " for " + pattern);
+            }
         }
 
         /**

@@ -7,4 +7,4 @@
   last: SOMETIMES
 - pattern: "b"
   first: NEVER
-  last: ALWAYS
+  last: SOMETIMES

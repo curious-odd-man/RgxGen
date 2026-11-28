@@ -16,6 +16,7 @@ package com.github.curiousoddman.rgxgen;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
@@ -26,6 +27,7 @@ import com.github.curiousoddman.rgxgen.nodes.Node;
 import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultTreeBuilder;
+import com.github.curiousoddman.rgxgen.parsing.dflt.PatternDoesNotMatchAnythingException;
 import com.github.curiousoddman.rgxgen.visitors.*;
 
 import java.math.BigInteger;
@@ -49,6 +51,10 @@ public class RgxGen {
      */
     private final boolean hasLookarounds;
     private Pattern verifier;
+    /**
+     * Analysis of {@code ^} and {@code $} with the repetition ranges of the pattern; {@code null} if there are no anchors.
+     */
+    private final AnchorAnalysis patternAnchorAnalysis;
 
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
@@ -59,6 +65,14 @@ public class RgxGen {
         DefaultTreeBuilder defaultTreeBuilder = new DefaultTreeBuilder(pattern, nodeCreator, this.properties);
         node = defaultTreeBuilder.get();
         hasLookarounds = defaultTreeBuilder.containsLookarounds();
+        if (defaultTreeBuilder.containsAnchors()) {
+            patternAnchorAnalysis = AnchorAnalysis.analyze(node, AnchorAnalysis.Mode.PATTERN, this.properties);
+            if (patternAnchorAnalysis.matchesNothing(node)) {
+                throw new PatternDoesNotMatchAnythingException("No value can satisfy the positions of ^ and $ in the pattern '" + pattern + "'");
+            }
+        } else {
+            patternAnchorAnalysis = null;
+        }
         pathGraph = PathGraphBuilder.build(node);
     }
 
