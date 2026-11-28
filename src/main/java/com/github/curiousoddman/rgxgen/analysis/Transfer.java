@@ -125,10 +125,6 @@ public final class Transfer {
         return new Transfer(aBits | other.aBits);
     }
 
-    public boolean isEmpty() {
-        return aBits == 0;
-    }
-
     /**
      * Every path possible from any state is also possible from {@link AnchorState#AT_START}, so that state shows all paths.
      *

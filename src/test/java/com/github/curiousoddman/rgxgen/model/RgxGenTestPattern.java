@@ -33,8 +33,4 @@ public class RgxGenTestPattern {
     public boolean isExpectToMatch() {
         return expectToMatch;
     }
-
-    public String getPatternWithoutLength() {
-        return COMPILE.split(pattern)[0];
-    }
 }

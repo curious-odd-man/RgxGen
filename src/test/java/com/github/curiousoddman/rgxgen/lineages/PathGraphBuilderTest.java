@@ -25,35 +25,27 @@ class PathGraphBuilderTest {
         return PathGraphBuilder.build(root);
     }
 
-    /** All nodes of a given kind. */
+    /**
+     * All nodes of a given kind.
+     */
     private static List<PathNode> nodesOfKind(PathGraph g, PathNode.Kind kind) {
         return g.getNodes().stream()
                 .filter(n -> n.getKind() == kind)
                 .collect(Collectors.toList());
     }
 
-    /** Edges whose 'from' node has the given kind. */
-    private static List<PathEdge> edgesFrom(PathGraph g, PathNode.Kind kind) {
-        return g.getEdges().stream()
-                .filter(e -> e.from().getKind() == kind)
-                .collect(Collectors.toList());
-    }
-
-    /** Edges whose 'to' node has the given kind. */
-    private static List<PathEdge> edgesTo(PathGraph g, PathNode.Kind kind) {
-        return g.getEdges().stream()
-                .filter(e -> e.to().getKind() == kind)
-                .collect(Collectors.toList());
-    }
-
-    /** Edges from a specific node. */
+    /**
+     * Edges from a specific node.
+     */
     private static List<PathEdge> edgesFromNode(PathGraph g, PathNode node) {
         return g.getEdges().stream()
                 .filter(e -> e.from() == node)
                 .collect(Collectors.toList());
     }
 
-    /** Edges into a specific node. */
+    /**
+     * Edges into a specific node.
+     */
     private static List<PathEdge> edgesIntoNode(PathGraph g, PathNode node) {
         return g.getEdges().stream()
                 .filter(e -> e.to() == node)
@@ -92,7 +84,7 @@ class PathGraphBuilderTest {
     void everyGraphHasExactlyOneBeginAndOneEnd(String pattern) {
         PathGraph g = buildGraph(pattern);
         assertEquals(1, nodesOfKind(g, PathNode.Kind.BEGIN).size(), "Should have exactly one BEGIN");
-        assertEquals(1, nodesOfKind(g, PathNode.Kind.END).size(),   "Should have exactly one END");
+        assertEquals(1, nodesOfKind(g, PathNode.Kind.END).size(), "Should have exactly one END");
     }
 
     @ParameterizedTest(name = "[{index}] \"{0}\"")
@@ -263,7 +255,7 @@ class PathGraphBuilderTest {
         // Forward edge from REPEAT_ENTRY
         List<PathEdge> forward = edgesFromNode(g, rep).stream()
                 .filter(e -> e.to().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, forward.size());
         assertEquals(1, forward.get(0).min());
         assertEquals(PathEdge.UNBOUNDED, forward.get(0).max());
@@ -275,7 +267,7 @@ class PathGraphBuilderTest {
         PathNode rep = singleNodeOfKind(g, PathNode.Kind.REPEAT_ENTRY);
         List<PathEdge> forward = edgesFromNode(g, rep).stream()
                 .filter(e -> e.to().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, forward.size());
         assertEquals(0, forward.get(0).min());
         assertEquals(PathEdge.UNBOUNDED, forward.get(0).max());
@@ -287,7 +279,7 @@ class PathGraphBuilderTest {
         PathNode rep = singleNodeOfKind(g, PathNode.Kind.REPEAT_ENTRY);
         List<PathEdge> forward = edgesFromNode(g, rep).stream()
                 .filter(e -> e.to().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, forward.size());
         assertEquals(0, forward.get(0).min());
         assertEquals(1, forward.get(0).max());
@@ -299,7 +291,7 @@ class PathGraphBuilderTest {
         PathNode rep = singleNodeOfKind(g, PathNode.Kind.REPEAT_ENTRY);
         List<PathEdge> forward = edgesFromNode(g, rep).stream()
                 .filter(e -> e.to().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, forward.size());
         assertEquals(3, forward.get(0).min());
         assertEquals(3, forward.get(0).max());
@@ -311,7 +303,7 @@ class PathGraphBuilderTest {
         PathNode rep = singleNodeOfKind(g, PathNode.Kind.REPEAT_ENTRY);
         List<PathEdge> forward = edgesFromNode(g, rep).stream()
                 .filter(e -> e.to().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, forward.size());
         assertEquals(2, forward.get(0).min());
         assertEquals(5, forward.get(0).max());
@@ -324,7 +316,7 @@ class PathGraphBuilderTest {
         // Back-edge: AST node → REPEAT_ENTRY
         List<PathEdge> backEdges = edgesIntoNode(g, rep).stream()
                 .filter(e -> e.from().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(1, backEdges.size(), "Should have exactly one back-edge from body to REPEAT_ENTRY");
     }
 
@@ -416,7 +408,7 @@ class PathGraphBuilderTest {
         // Two AST nodes (a and ^x) should both have back-edges to REPEAT_ENTRY
         List<PathEdge> backEdges = edgesIntoNode(g, rep).stream()
                 .filter(e -> e.from().getKind() == PathNode.Kind.AST)
-                .collect(Collectors.toList());
+                .toList();
         assertEquals(2, backEdges.size(),
                 "Both 'a' and '^x' must have back-edges to REPEAT_ENTRY");
     }
@@ -467,7 +459,7 @@ class PathGraphBuilderTest {
         PathGraph g = buildGraph("a|b");
         String uml = g.toPlantUml();
         assertTrue(uml.contains("@startuml"), "Should start with @startuml");
-        assertTrue(uml.contains("@enduml"),   "Should end with @enduml");
+        assertTrue(uml.contains("@enduml"), "Should end with @enduml");
     }
 
     @Test
@@ -475,7 +467,7 @@ class PathGraphBuilderTest {
         PathGraph g = buildGraph("a");
         String uml = g.toPlantUml();
         assertTrue(uml.contains("BEGIN"), "PlantUML should reference BEGIN node");
-        assertTrue(uml.contains("END"),   "PlantUML should reference END node");
+        assertTrue(uml.contains("END"), "PlantUML should reference END node");
     }
 
     @Test
@@ -507,7 +499,7 @@ class PathGraphBuilderTest {
     @Test
     void group_doesNotAddExtraNode() {
         // "(a)" and "a" should produce the same graph shape
-        PathGraph withGroup    = buildGraph("(a)");
+        PathGraph withGroup = buildGraph("(a)");
         PathGraph withoutGroup = buildGraph("a");
         assertEquals(withoutGroup.getNodes().size(), withGroup.getNodes().size(),
                 "Grouping a single literal should not add extra nodes");

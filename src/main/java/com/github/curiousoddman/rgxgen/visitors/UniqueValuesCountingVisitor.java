@@ -84,7 +84,7 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
             node.getNode()
                     .visit(countingVisitor);
 
-            if (node.getMax() < 0 || !countingVisitor.aCount.isPresent()) {
+            if (node.getMax() < 0 || countingVisitor.aCount.isEmpty()) {
                 aCount = Optional.empty();
             } else {
                 BigInteger currentValue = aCount.get();
@@ -103,7 +103,7 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
             for (Node child_node : node.getNodes()) {
                 Optional<BigInteger> count = countSeparately(node, child_node, aProperties);
                 applyOrSkip(v -> {
-                    if (!count.isPresent()) {
+                    if (count.isEmpty()) {
                         return Optional.empty();
                     }
 

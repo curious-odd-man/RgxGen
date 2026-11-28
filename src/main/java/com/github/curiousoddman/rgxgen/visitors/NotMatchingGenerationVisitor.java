@@ -82,8 +82,6 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
     /**
      * Need to add existing group values, so that we could later use it in a matching pattern
      *
-     * @param groupsBuilder
-     * @param valuePrefixBuilder
      */
     private void buildGroupsStringAndValuePrefix(StringBuilder groupsBuilder, StringBuilder valuePrefixBuilder) {
         int groupValuesUsed = 0;
