@@ -47,10 +47,6 @@ public final class AnchorContexts {
         return contexts;
     }
 
-    public AnchorAnalysis analysis() {
-        return aAnalysis;
-    }
-
     /**
      * @return true, if the node can be part of at least one value satisfying the anchors
      */

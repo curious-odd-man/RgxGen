@@ -7,7 +7,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 import java.util.random.RandomGenerator;
-import java.util.stream.IntStream;
 
 import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.MAX_UNICODE_CHARACTER;
 import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.SPACE_ASCII_CODE;

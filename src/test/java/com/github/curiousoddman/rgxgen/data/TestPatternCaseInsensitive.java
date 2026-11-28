@@ -1,6 +1,5 @@
 package com.github.curiousoddman.rgxgen.data;
 
-import com.github.curiousoddman.rgxgen.nodes.Node;
 import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 
 import java.math.BigInteger;
@@ -85,11 +84,6 @@ public enum TestPatternCaseInsensitive implements DataInterface {
     @Override
     public String toString() {
         return name() + " : " + aPattern;
-    }
-
-    @Override
-    public boolean useFindForMatching() {
-        return false;
     }
 
     @Override

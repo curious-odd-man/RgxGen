@@ -10,8 +10,6 @@ public interface DataInterface extends FileTestUtils {
 
     boolean hasAllUniqueValues();
 
-    boolean useFindForMatching();
-
     boolean isUsableWithJavaPattern();
 
     String getPattern();
