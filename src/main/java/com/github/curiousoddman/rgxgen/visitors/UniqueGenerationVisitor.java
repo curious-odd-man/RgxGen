@@ -16,6 +16,7 @@ package com.github.curiousoddman.rgxgen.visitors;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.analysis.AnchorContexts;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.ReferenceIterator;
@@ -35,15 +36,36 @@ public class UniqueGenerationVisitor implements NodeVisitor {
     private final Map<Integer, List<ReferenceIterator>> aReferenceIteratorMap;
     private final Map<Integer, StringIterator> aGroupIterators;
     private final RgxGenProperties aProperties;
+    /**
+     * Used to skip alternatives and repetition counts that can never satisfy {@code ^} and {@code $}; {@code null} if not needed.
+     */
+    private final AnchorContexts aAnchorContexts;
 
     public UniqueGenerationVisitor(RgxGenProperties properties) {
         this(new HashMap<>(), new HashMap<>(), properties);
     }
 
+    /**
+     * @param anchorContexts anchor contexts of the visited tree, to skip parts that can never satisfy {@code ^} and {@code $}
+     */
+    public UniqueGenerationVisitor(RgxGenProperties properties, AnchorContexts anchorContexts) {
+        this(new HashMap<>(), new HashMap<>(), properties, anchorContexts);
+    }
+
     public UniqueGenerationVisitor(Map<Integer, List<ReferenceIterator>> referenceIteratorMap, Map<Integer, StringIterator> groupIterators, RgxGenProperties properties) {
+        this(referenceIteratorMap, groupIterators, properties, null);
+    }
+
+    private UniqueGenerationVisitor(Map<Integer, List<ReferenceIterator>> referenceIteratorMap, Map<Integer, StringIterator> groupIterators, RgxGenProperties properties,
+                                    AnchorContexts anchorContexts) {
         aReferenceIteratorMap = referenceIteratorMap;
         aGroupIterators = groupIterators;
         aProperties = properties;
+        aAnchorContexts = anchorContexts;
+    }
+
+    private UniqueGenerationVisitor child() {
+        return new UniqueGenerationVisitor(aReferenceIteratorMap, aGroupIterators, aProperties, aAnchorContexts);
     }
 
     @Override
@@ -58,8 +80,15 @@ public class UniqueGenerationVisitor implements NodeVisitor {
     @Override
     public void visit(Choice node) {
         List<List<Supplier<StringIterator>>> nodeIterators = new ArrayList<>(node.getNodes().length);
-        for (Node n : node.getNodes()) {
-            UniqueGenerationVisitor v = new UniqueGenerationVisitor(aReferenceIteratorMap, aGroupIterators, aProperties);
+        List<Node> alternatives = Arrays.asList(node.getNodes());
+        if (aAnchorContexts != null) {
+            List<Node> live = alternatives.stream().filter(aAnchorContexts::isLive).toList();
+            if (!live.isEmpty()) {
+                alternatives = live;
+            }
+        }
+        for (Node n : alternatives) {
+            UniqueGenerationVisitor v = child();
             n.visit(v);
             nodeIterators.add(v.aIterators);
         }
@@ -79,16 +108,23 @@ public class UniqueGenerationVisitor implements NodeVisitor {
     @Override
     public void visit(Repeat node) {
         // Getting all possible sub node contents
-        UniqueGenerationVisitor v = new UniqueGenerationVisitor(aReferenceIteratorMap, aGroupIterators, aProperties);
+        UniqueGenerationVisitor v = child();
         node.getNode().visit(v);
 
         MinMax minMax = Util.getMinMax(node, aProperties);
+        int min = minMax.min();
+        int max = calculateMaxRepetitions(node);
+        if (aAnchorContexts != null) {
+            long[] live = aAnchorContexts.liveCountRange(node, min, max);
+            min = (int) live[0];
+            max = (int) live[1];
+        }
 
         aIterators.add(
                 new IncrementalLengthIteratorSupplier(
                         new PermutationsIteratorSupplier(v.aIterators),
-                        minMax.min(),
-                        calculateMaxRepetitions(node)
+                        min,
+                        max
                 )
         );
     }
@@ -104,7 +140,7 @@ public class UniqueGenerationVisitor implements NodeVisitor {
 
     @Override
     public void visit(Sequence node) {
-        UniqueGenerationVisitor v = new UniqueGenerationVisitor(aReferenceIteratorMap, aGroupIterators, aProperties);
+        UniqueGenerationVisitor v = child();
         for (Node n : node.getNodes()) {
             n.visit(v);
         }
@@ -123,16 +159,20 @@ public class UniqueGenerationVisitor implements NodeVisitor {
 
     @Override
     public void visit(Group node) {
-        UniqueGenerationVisitor v = new UniqueGenerationVisitor(aReferenceIteratorMap, aGroupIterators, aProperties);
+        UniqueGenerationVisitor v = child();
         node.getNode()
                 .visit(v);
 
         aIterators.add(new GroupIteratorSupplier(new PermutationsIteratorSupplier(v.aIterators), aReferenceIteratorMap, aGroupIterators, node.getIndex()));
     }
 
+    /**
+     * Anchors are zero-width: they contribute an empty string (without it, patterns like {@code ^} or {@code ^$}
+     * produced no values at all).
+     */
     @Override
     public void visit(AnchorNode anchorNode) {
-
+        aIterators.add(new SingleValueIteratorSupplier(""));
     }
 
     /**

@@ -17,6 +17,8 @@ package com.github.curiousoddman.rgxgen;
 /* **************************************************************************/
 
 import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
+import com.github.curiousoddman.rgxgen.analysis.AnchorContexts;
+import com.github.curiousoddman.rgxgen.analysis.AnchorCounting;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
@@ -59,6 +61,7 @@ public class RgxGen {
      * Analysis of {@code ^} and {@code $} with the repetition ranges used for random generation. Created on first use.
      */
     private AnchorAnalysis generationAnchorAnalysis;
+    private AnchorContexts anchorContexts;
 
     /**
      * Restarts of a single generation when anchors cannot be satisfied on the chosen path (rare: back references,
@@ -119,6 +122,9 @@ public class RgxGen {
      * though actual count is only 5, because right and left part of group can yield same value
      */
     public Optional<BigInteger> getUniqueEstimation() {
+        if (patternAnchorAnalysis != null) {
+            return AnchorCounting.estimate(node, patternAnchorAnalysis, properties);
+        }
         UniqueValuesCountingVisitor v = new UniqueValuesCountingVisitor(properties);
         node.visit(v);
         return v.getEstimation();
@@ -140,10 +146,13 @@ public class RgxGen {
      * @return Iterator over unique values
      */
     public StringIterator iterateUnique() {
-        UniqueGenerationVisitor ugv = new UniqueGenerationVisitor(properties);
+        UniqueGenerationVisitor ugv = patternAnchorAnalysis == null
+                ? new UniqueGenerationVisitor(properties)
+                : new UniqueGenerationVisitor(properties, anchorContexts());
         node.visit(ugv);
         StringIterator uniqueStrings = ugv.getUniqueStrings();
-        if (hasLookarounds) {
+        // Lookarounds, and anchors whose validity depends on the context (e.g. `(a$|x){1,2}`), are verified
+        if (hasLookarounds || patternAnchorAnalysis != null) {
             Pattern p = verifier();
             return new FilteringStringIterator(uniqueStrings, s -> p.matcher(s).matches(),
                     RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS.getFromPropertiesOrDefault(properties));
@@ -210,6 +219,13 @@ public class RgxGen {
         }
         throw new RgxGenGenerationException("Could not generate a value satisfying ^ and $ in '" + pattern + "'. "
                 + "Check the repetition configuration (GENERATION_MINIMUM_REPETITION, INFINITE_PATTERN_REPETITION).");
+    }
+
+    private AnchorContexts anchorContexts() {
+        if (anchorContexts == null) {
+            anchorContexts = AnchorContexts.compute(node, patternAnchorAnalysis);
+        }
+        return anchorContexts;
     }
 
     private AnchorAnalysis generationAnchorAnalysis() {
@@ -286,7 +302,7 @@ public class RgxGen {
             try {
                 verifier = Pattern.compile(pattern, flags);
             } catch (PatternSyntaxException e) {
-                throw new RgxGenGenerationException("Pattern with lookarounds must be a valid java.util.regex pattern to verify generated values: "
+                throw new RgxGenGenerationException("Pattern with lookarounds or anchors must be a valid java.util.regex pattern to verify generated values: "
                         + e.getMessage());
             }
         }

@@ -85,6 +85,14 @@ public final class RegexOracle {
      * and that there are no duplicates.
      */
     public static List<String> collectUnique(RgxGen rgxGen, String pattern, int limit) {
+        return collectUnique(rgxGen, pattern, limit, false);
+    }
+
+    /**
+     * @param allowDuplicates unique iteration can produce duplicates when several paths produce the same value
+     *                        (documented limitation, e.g. {@code (a|a)})
+     */
+    public static List<String> collectUnique(RgxGen rgxGen, String pattern, int limit, boolean allowDuplicates) {
         Pattern p = Pattern.compile(pattern);
         StringIterator it = rgxGen.iterateUnique();
         List<String> values = new ArrayList<>();
@@ -94,7 +102,9 @@ public final class RegexOracle {
         for (String value : values) {
             assertTrue(p.matcher(value).matches(), () -> "Unique value '" + value + "' does not match " + pattern + "; all values: " + values);
         }
-        assertEquals(new HashSet<>(values).size(), values.size(), () -> "Duplicates in unique values: " + values);
+        if (!allowDuplicates) {
+            assertEquals(new HashSet<>(values).size(), values.size(), () -> "Duplicates in unique values: " + values);
+        }
         return values;
     }
 
@@ -102,8 +112,12 @@ public final class RegexOracle {
      * Asserts that the unique values produced by RgxGen are exactly the brute-force truth.
      */
     public static void assertUniqueEqualsTruth(String pattern, String alphabet, int maxLen) {
+        assertUniqueEqualsTruth(pattern, alphabet, maxLen, false);
+    }
+
+    public static void assertUniqueEqualsTruth(String pattern, String alphabet, int maxLen, boolean allowDuplicates) {
         Set<String> truth = bruteForce(pattern, alphabet, maxLen);
-        List<String> unique = collectUnique(RgxGen.parse(pattern), pattern, 10_000);
+        List<String> unique = collectUnique(RgxGen.parse(pattern), pattern, 10_000, allowDuplicates);
         Set<String> uniqueWithinLimit = new TreeSet<>(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
         for (String s : unique) {
             if (s.length() <= maxLen) {

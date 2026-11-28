@@ -47,6 +47,20 @@ public final class TransferPowers {
     }
 
     /**
+     * @return number of powers before the sequence of powers becomes periodic
+     */
+    public int prefix() {
+        return aPrefix;
+    }
+
+    /**
+     * @return period of the sequence of powers
+     */
+    public int cycle() {
+        return aCycle;
+    }
+
+    /**
      * @return {@code T^k}
      */
     public Transfer power(long k) {

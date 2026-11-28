@@ -3,6 +3,7 @@ package com.github.curiousoddman.rgxgen;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
+import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -193,5 +194,24 @@ public class RegressionTests {
             String generated = rgxGen.generate(random);
             assertTrue(compiled.matcher(generated).matches(), generated);
         }
+    }
+
+    /**
+     * Unique iteration of zero repetitions used to return one repetition as well: `ab{0}` produced "a" and "ab".
+     */
+    @Test
+    void zeroRepetitionsUniqueValuesTest() {
+        assertEquals(List.of("a"), TestingUtilities.iteratorToList(RgxGen.parse("ab{0}").iterateUnique()));
+        assertEquals(List.of("ac"), TestingUtilities.iteratorToList(RgxGen.parse("a(b){0}c").iterateUnique()));
+        assertEquals(List.of(""), TestingUtilities.iteratorToList(RgxGen.parse("(b){0}").iterateUnique()));
+    }
+
+    /**
+     * Anchors produced no unique values at all: `^` failed with IndexOutOfBoundsException and `^$` returned nothing.
+     */
+    @Test
+    void anchorsOnlyUniqueValuesTest() {
+        assertEquals(List.of(""), TestingUtilities.iteratorToList(RgxGen.parse("^").iterateUnique()));
+        assertEquals(List.of(""), TestingUtilities.iteratorToList(RgxGen.parse("^$").iterateUnique()));
     }
 }
