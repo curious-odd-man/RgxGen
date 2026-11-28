@@ -13,15 +13,11 @@ public class LineDescriptor {
     private static final String S_S_S_S = "    %s(%s, %s, %s),";
 
     public final UnicodeCategory unicodeCategory;
-    public final List<String> keys;
-    public final String description;
     public final List<SymbolRange> ranges;
     public final CharList characters;
 
-    public LineDescriptor(UnicodeCategory unicodeCategory, List<String> keys, String description, List<SymbolRange> ranges, CharList characters) {
+    public LineDescriptor(UnicodeCategory unicodeCategory, List<SymbolRange> ranges, CharList characters) {
         this.unicodeCategory = unicodeCategory;
-        this.keys = keys;
-        this.description = description;
         this.ranges = ranges;
         this.characters = characters;
     }

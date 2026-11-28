@@ -210,8 +210,6 @@ public class UnicodeCategoryGeneration {
             UnicodeCategoryDescriptor value = entry.getValue();
             textPerCategory.put(key, new LineDescriptor(
                     key,
-                    key.getKeys(),
-                    key.getDescription(),
                     value.ranges(),
                     value.characters()
             ));

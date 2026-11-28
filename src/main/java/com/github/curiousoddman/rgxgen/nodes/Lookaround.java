@@ -45,18 +45,6 @@ public class Lookaround extends Node implements SingleChildNode {
         aNode = node;
     }
 
-    public GroupType getType() {
-        return aType;
-    }
-
-    public boolean isAhead() {
-        return aType == GroupType.POSITIVE_LOOKAHEAD || aType == GroupType.NEGATIVE_LOOKAHEAD;
-    }
-
-    public boolean isNegative() {
-        return aType.isNegative();
-    }
-
     @Override
     public Node getNode() {
         return aNode;

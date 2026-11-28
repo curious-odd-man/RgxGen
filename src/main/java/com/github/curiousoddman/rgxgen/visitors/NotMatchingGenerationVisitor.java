@@ -19,8 +19,6 @@ package com.github.curiousoddman.rgxgen.visitors;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.nodes.*;
-import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
 import com.github.curiousoddman.rgxgen.visitors.helpers.SymbolSetIndexer;
 
 import java.util.Map;
@@ -33,21 +31,11 @@ import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.ASC
 
 public class NotMatchingGenerationVisitor extends GenerationVisitor {
     private static final SymbolRange ALL_SYMBOLS = ASCII_SYMBOL_RANGE;
-    private final NodeCreator nodeCreator;
 
     public NotMatchingGenerationVisitor(RandomGenerator random,
                                         Map<Integer, String> groupValues,
                                         RgxGenProperties properties) {
         super(random, groupValues, properties);
-        nodeCreator = new DefaultNodeCreator();
-    }
-
-    public NotMatchingGenerationVisitor(RandomGenerator random,
-                                        Map<Integer, String> groupValues,
-                                        RgxGenProperties properties,
-                                        NodeCreator nodeCreator) {
-        super(random, groupValues, properties);
-        this.nodeCreator = nodeCreator;
     }
 
     public static GenerationVisitorBuilder builder() {
