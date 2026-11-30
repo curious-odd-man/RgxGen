@@ -3,7 +3,9 @@ package com.github.curiousoddman.rgxgen;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
+import com.github.curiousoddman.rgxgen.parsing.dflt.RgxGenParseException;
 import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -207,5 +209,61 @@ public class RegressionTests {
     void anchorsOnlyUniqueValuesTest() {
         assertEquals(List.of(""), TestingUtilities.iteratorToList(RgxGen.parse("^").iterateUnique()));
         assertEquals(List.of(""), TestingUtilities.iteratorToList(RgxGen.parse("^$").iterateUnique()));
+    }
+
+    /**
+     * #107: generate() returned values that do not match, e.g. {@code abc(dfCxVLcJ P1&y~pw|Te...}.
+     * Lookarounds are zero-width: this pattern consumes nothing, while both lookaheads need text after the position,
+     * so no string can fully match it. RgxGen must say so instead of returning a non-matching value.
+     */
+    @Test
+    void bug107_lookaroundsProduceNotMatchingValuesTest() {
+        String pattern = "(?=(abc.*))(?=([a-z0-5]*))";
+        RgxGen rgxGen = RgxGen.parse(pattern);
+        assertThrows(RgxGenGenerationException.class, () -> rgxGen.generate(new Random(1234)));
+    }
+
+    /**
+     * #90: a reversed character range failed with {@code IllegalArgumentException: Illegal Capacity: -24} for {@code [z-a]}
+     * (today: {@code IllegalArgumentException: bound must be positive}, thrown from generate()).
+     * Java rejects it as "Illegal character range"; RgxGen should reject it while parsing, with a parse exception.
+     */
+    @Disabled("Open bug #90: reversed character range is not rejected while parsing")
+    @Test
+    void bug90_reversedCharacterRangeIsRejectedTest() {
+        assertThrows(RgxGenParseException.class, () -> RgxGen.parse("[z-a]"));
+    }
+
+    /**
+     * #90: the pattern from the issue no longer throws, but generates values Java does not match (e.g. {@code :]\]]]]}):
+     * nested character classes ({@code [\\i-[:]]} is the union of {@code \ i -} and {@code [:]}) are not supported.
+     */
+    @Disabled("Open bug #90: nested character classes such as [a-[:]] are not supported")
+    @Test
+    void bug90_nestedCharacterClassTest() {
+        String pattern = "[\\\\i-[:]][\\\\c-[:]]*";
+        RgxGen rgxGen = RgxGen.parse(pattern);
+        Pattern compiled = Pattern.compile(pattern);
+        Random random = new Random(90);
+        for (int i = 0; i < 100; i++) {
+            String generated = rgxGen.generate(random);
+            assertTrue(compiled.matcher(generated).matches(), generated);
+        }
+    }
+
+    /**
+     * #70: a malformed pattern with a chain of quantifiers ({@code :+++++...}) is accepted and each {@code +} becomes
+     * another nested repetition, so generate() fails with {@code OutOfMemoryError}.
+     * Java rejects a quantifier after a possessive quantifier ("Dangling meta character '+'"); RgxGen should reject it
+     * while parsing as well.
+     */
+    @Disabled("Open bug #70: chained quantifiers (a+++) are accepted and generation runs out of memory")
+    @Test
+    void bug70_chainedQuantifiersAreRejectedTest() {
+        byte[] bytes = {40, -37, -91, 41, 42, 48, 58, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 43, 47, 42, -17, 1, 0, 0, 43, -3, 46};
+        String pattern = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        assertThrows(RgxGenParseException.class, () -> RgxGen.parse(pattern));
+        assertThrows(RgxGenParseException.class, () -> RgxGen.parse("a+++"));
+        assertThrows(RgxGenParseException.class, () -> RgxGen.parse("a**"));
     }
 }
