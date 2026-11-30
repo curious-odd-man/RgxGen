@@ -140,7 +140,7 @@ public class RegressionTests {
     }
 
     @Test
-    void bug120_dollarInsideTheExpressionTest() {
+    void bug120_dollarInsideTheExpressionTest() throws IOException {
         String pattern = "(axx$|byy)czz";       // NOTE: axx$ can never be used for a matching pattern
         RgxGen rgxGen = RgxGen.parse(pattern);
         Random random = new Random(99);
@@ -160,7 +160,7 @@ public class RegressionTests {
     }
 
     @Test
-    void bug120_originalExpressionSubmittedTest() {
+    void bug120_originalExpressionSubmittedTest() throws IOException {
         String pattern = "^((1$|1,){0,1}(2$|2,){0,1}(3$|3,){0,1}(4$|4,){0,1}(5$|5,){0,1}(6$|6,){0,1}(7$|7,){0,1}(8$|8,){0,1}(9$|9,){0,1}(10$|10,){0,1}(11$|11,){0,1}(12$){0,1})$";
         RgxGen rgxGen = RgxGen.parse(pattern);
         for (int i = 0; i < 1000; i++) {

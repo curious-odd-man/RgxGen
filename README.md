@@ -209,6 +209,18 @@ Things to keep in mind:
 - Verification uses Java's regex semantics. With a custom `WHITESPACE_DEFINITION` that includes characters that are not
   matched by Java's `\s`, values might be rejected.
 
+### Not matching values
+
+`generateNotMatching()` builds a value that breaks the pattern locally (e.g. a different character instead of a literal)
+and then verifies it with `java.util.regex.Pattern` against the whole pattern; if it still matches, another value is
+generated. The number of attempts is limited by `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS` (default 1000), after which
+`RgxGenGenerationException` is thrown.
+
+- "Not matching" means the whole value does not match (`Matcher.matches()`). The value may still *contain* a match:
+  for example, for `\d+` the value `x1` is a valid not matching value.
+- Verification is skipped when Java cannot compile the pattern, or when `DOT_MATCHES_ONLY` or `WHITESPACE_DEFINITION`
+  is set, because then Java's verdict can differ from RgxGen's. Patterns with lookarounds are always verified.
+
 ### Estimation
 
 `rgxGen.getUniqueEstimation()` - might not be accurate, because it does not count actual unique values, but only counts

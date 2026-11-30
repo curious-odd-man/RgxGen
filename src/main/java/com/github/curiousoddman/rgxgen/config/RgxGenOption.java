@@ -109,6 +109,18 @@ public class RgxGenOption<T> {
     public static final RgxGenOption<Integer> LOOKAROUND_MAX_ATTEMPTS = new RgxGenOption<>("generation.lookaround.max.attempts", 1000);
 
     /**
+     * Maximum number of attempts to generate a not matching value.
+     * <p>
+     * Not matching values are verified with {@link java.util.regex.Pattern} against the whole pattern. If none of the
+     * attempts produces a not matching value, a {@link com.github.curiousoddman.rgxgen.RgxGenGenerationException} is thrown.
+     * Verification is skipped when Java cannot compile the pattern, or when {@link #DOT_MATCHES_ONLY} or
+     * {@link #WHITESPACE_DEFINITION} is set (except for patterns with lookarounds, which are always verified).
+     *
+     * @defaultValue 1000
+     */
+    public static final RgxGenOption<Integer> NOT_MATCHING_MAX_ATTEMPTS = new RgxGenOption<>("generation.not.matching.max.attempts", 1000);
+
+    /**
      * Unique values iteration for patterns with lookarounds or with anchors ({@code ^}, {@code $}) in the middle of the
      * pattern might need to skip values that do not match. This option limits how many values in a row can be skipped.
      * When the limit is reached, the iteration stops: {@code hasNext()} returns {@code false}.

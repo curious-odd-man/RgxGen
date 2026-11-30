@@ -69,6 +69,12 @@ public class RgxGen {
      */
     private static final int ANCHOR_MAX_RESTARTS = 100;
 
+    /**
+     * For patterns with lookarounds, how many matching candidates (ignoring the lookarounds) are tried first as not
+     * matching values. Often the lookarounds rarely fail, so only a few attempts.
+     */
+    private static final int LOOKAROUND_VIOLATION_ATTEMPTS = 10;
+
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
         if (nodeCreator == null) {
@@ -251,26 +257,45 @@ public class RgxGen {
      * @return generated string.
      */
     public String generateNotMatching(RandomGenerator random) {
-        if (!hasLookarounds) {
+        if (!hasLookarounds && !isJavaVerificationReliable()) {
             return generateNotMatchingOnce(random);
         }
         Pattern p = verifier();
-        int maxAttempts = lookaroundMaxAttempts();
-        // A value generated ignoring the lookarounds that fails verification is a plausible not matching value:
-        // it satisfies everything but the lookarounds.
-        for (int i = 0; i < maxAttempts; i++) {
-            String candidate = generateOnce(random);
-            if (!p.matcher(candidate).matches()) {
-                return candidate;
+        if (hasLookarounds) {
+            // A value generated ignoring the lookarounds that fails verification is a plausible not matching value:
+            // it satisfies everything but the lookarounds.
+            for (int i = 0; i < LOOKAROUND_VIOLATION_ATTEMPTS; i++) {
+                String candidate = generateOnce(random);
+                if (!p.matcher(candidate).matches()) {
+                    return candidate;
+                }
             }
         }
+        int maxAttempts = RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
         for (int i = 0; i < maxAttempts; i++) {
             String candidate = generateNotMatchingOnce(random);
             if (!p.matcher(candidate).matches()) {
                 return candidate;
             }
         }
-        throw new RgxGenGenerationException("Could not generate a value not matching '" + pattern + "' in " + maxAttempts + " attempts.");
+        throw new RgxGenGenerationException("Could not generate a value not matching '" + pattern + "' in " + maxAttempts
+                + " attempts - consider increasing RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.");
+    }
+
+    /**
+     * Java's verdict equals RgxGen's only if Java can compile the pattern and no option changes what character classes mean.
+     */
+    private boolean isJavaVerificationReliable() {
+        if (RgxGenOption.DOT_MATCHES_ONLY.getFromProperties(properties).isPresent()
+                || RgxGenOption.WHITESPACE_DEFINITION.getFromProperties(properties).isPresent()) {
+            return false;
+        }
+        try {
+            verifier();
+            return true;
+        } catch (RgxGenGenerationException e) {
+            return false;
+        }
     }
 
     private String generateNotMatchingOnce(RandomGenerator random) {
