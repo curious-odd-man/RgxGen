@@ -68,11 +68,11 @@ public class DollarAndCaretPatterns {
      */
     public enum Optimizable implements FileTestUtils {
         DEAD_BRANCH_DOLLAR(
-                "(a$|b)c",      // TODO: Mark branch as dead --> Since only 1 option remains - convert to group with only `b`
+                "(a$|b)c",
                 List.of("bc")
         ),
         DEAD_BRANCH_DOLLAR_KEEP_CHOICE(
-                "(a$|b|x)c",      // TODO: Mark branch as dead --> Keep choice with one less option
+                "(a$|b|x)c",
                 List.of("bc", "xc")
         ),
         DEAD_BRANCH_CARET(
@@ -88,15 +88,15 @@ public class DollarAndCaretPatterns {
                 List.of("bc")
         ),
         LIVE_BRANCHES_REPEAT_DOLLAR(
-                "(1$|x,){0,1}(2$|y,){0,1}",     // TODO: After 1$ there is a path without additional characters --> rewire 1$ to end directly, $2 should also be pointed to end directly
+                "(1$|x,){0,1}(2$|y,){0,1}",
                 List.of("", "1", "x,", "x,2", "x,y,", "2", "y,")
         ),
         LIVE_BRANCHES_REPEAT_CARET(
-                "(^1|x,){0,1}(^2|y,){0,1}",     // TODO: same, though START node should point to caret nodes directly
+                "(^1|x,){0,1}(^2|y,){0,1}",
                 List.of("", "1", "2", "x,", "y,", "1y,", "x,y,")
         ),
         DEAD_BRANCHES_REPEAT_DOLLAR(
-                "(1$|x,){0,1}(2$|y,)",      // TODO: 1$ is dead (removed) -->  group is created (x,)
+                "(1$|x,){0,1}(2$|y,)",
                 List.of("2", "y,", "x,2", "x,y,")
         ),
         DEAD_BRANCHES_REPEAT_CARET(
@@ -112,7 +112,7 @@ public class DollarAndCaretPatterns {
                 List.of("", "b")
         ),
         DEAD_ON_REPEAT_CARET(
-                "(a|^x){1,2}",      // TODO: impossible repeat is detected --> repeat of a choice with valid paths --> create non-capture group for first iteration, create partial group for remaining iterations
+                "(a|^x){1,2}",
                 List.of("a", "x", "aa", "xa")
         ),
         DEAD_ON_REPEAT_DOLLAR(
@@ -120,7 +120,7 @@ public class DollarAndCaretPatterns {
                 List.of("a", "x", "xx", "xa")
         ),
         DEAD_ON_REPEAT_DOLLAR_CARET(
-                "(a$|x|^y){1,3}",   // TODO: impossible paths found --> rewire ^ from start only, rewire $ to end directly. Only traveling from START to ^y should reduce counter from repeat .. looks very complex
+                "(a$|x|^y){1,3}",
                 List.of("a", "x", "y", "xx", "yx", "xa", "ya", "xxx", "xxa", "yxx", "yxa")
         ),
         DEAD_ON_REPEAT_WITHOUT_REPEAT_DOLLAR(
