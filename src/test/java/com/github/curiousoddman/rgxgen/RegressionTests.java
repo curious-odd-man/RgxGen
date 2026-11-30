@@ -266,4 +266,28 @@ public class RegressionTests {
         assertThrows(RgxGenParseException.class, () -> RgxGen.parse("a+++"));
         assertThrows(RgxGenParseException.class, () -> RgxGen.parse("a**"));
     }
+
+    /**
+     * #106: the negative lookahead was generated as extra characters, e.g. {@code yl[>B4BemOeLW2...} for an identifier
+     * pattern. Lookarounds are zero-width now, and values are verified.
+     */
+    @Test
+    void bug106_lookaheadBreaksPatternTest() {
+        String pattern = "^(?!(False|True)$)[a-zA-Z_][\\w]*$";
+        RgxGen rgxGen = RgxGen.parse(pattern);
+        Pattern compiled = Pattern.compile(pattern);
+        Random random = new Random(106);
+        for (int i = 0; i < 1000; i++) {
+            String generated = rgxGen.generate(random);
+            assertTrue(compiled.matcher(generated).matches(), generated);
+        }
+
+        // The excluded values are rarely generated at random: check the exclusion itself on a narrowed pattern
+        String narrowed = "^(?!(False|True)$)(False|True|Maybe)$";
+        RgxGen narrowedRgxGen = RgxGen.parse(narrowed);
+        for (int i = 0; i < 100; i++) {
+            assertEquals("Maybe", narrowedRgxGen.generate(random));
+        }
+        assertEquals(List.of("Maybe"), TestingUtilities.iteratorToList(narrowedRgxGen.iterateUnique()));
+    }
 }
