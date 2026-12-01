@@ -43,12 +43,18 @@
 
 ### New options
 
-| Option                                           | Key                                    | Default     |
-|--------------------------------------------------|----------------------------------------|-------------|
-| `RgxGenOption.NOT_MATCHING_STRATEGY`             | `generation.not.matching.strategy`     | `NEAR_MISS` |
-| `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS`         | `generation.not.matching.max.attempts` | 1000        |
-| `RgxGenOption.LOOKAROUND_MAX_ATTEMPTS`           | `generation.lookaround.max.attempts`   | 1000        |
-| `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS` | `generation.unique.max.rejections`     | 10000       |
+| Option                                                    | Key                                                     | Default     |
+|-----------------------------------------------------------|---------------------------------------------------------|-------------|
+| `RgxGenOption.NOT_MATCHING_STRATEGY`                      | `generation.not.matching.strategy`                      | `NEAR_MISS` |
+| `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS`                  | `generation.not.matching.max.attempts`                  | 1000        |
+| `RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS`            | `generation.not.matching.near.miss.attempts`            | 100         |
+| `RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS` | `generation.not.matching.lookaround.violation.attempts` | 10          |
+| `RgxGenOption.LOOKAROUND_MAX_ATTEMPTS`                    | `generation.lookaround.max.attempts`                    | 1000        |
+| `RgxGenOption.ANCHOR_MAX_RESTARTS`                        | `generation.anchor.max.restarts`                        | 100         |
+| `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS`          | `generation.unique.max.rejections`                      | 10000       |
+
+The attempts of `generateNotMatching()` are made in phases, all counted against `NOT_MATCHING_MAX_ATTEMPTS`: values
+violating only a lookaround, then near misses, then `INVERT`.
 
 ### Breaking API changes (custom extensions only)
 

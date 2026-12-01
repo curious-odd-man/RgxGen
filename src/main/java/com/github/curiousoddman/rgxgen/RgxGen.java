@@ -61,24 +61,6 @@ public class RgxGen {
     private AnchorAnalysis generationAnchorAnalysis;
     private AnchorContexts anchorContexts;
 
-    /**
-     * Restarts of a single generation when anchors cannot be satisfied on the chosen path (rare: back references,
-     * configured minimum repetitions).
-     */
-    private static final int ANCHOR_MAX_RESTARTS = 100;
-
-    /**
-     * For patterns with lookarounds, how many matching candidates (ignoring the lookarounds) are tried first as not
-     * matching values. Often the lookarounds rarely fail, so only a few attempts.
-     */
-    private static final int LOOKAROUND_VIOLATION_ATTEMPTS = 10;
-
-    /**
-     * {@link NotMatchingStrategy#NEAR_MISS}: how many near miss candidates are tried before falling back to
-     * {@link NotMatchingStrategy#INVERT} for the remaining attempts.
-     */
-    private static final int NEAR_MISS_ATTEMPTS = 100;
-
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
         if (nodeCreator == null) {
@@ -212,7 +194,8 @@ public class RgxGen {
             return gv.getString();
         }
         AnchorAnalysis anchors = generationAnchorAnalysis();
-        for (int i = 0; i < ANCHOR_MAX_RESTARTS; i++) {
+        int maxRestarts = Math.max(1, RgxGenOption.ANCHOR_MAX_RESTARTS.getFromPropertiesOrDefault(properties));
+        for (int i = 0; i < maxRestarts; i++) {
             GenerationVisitor gv = GenerationVisitor.builder()
                     .withRandom(random)
                     .withProperties(properties)
@@ -227,7 +210,8 @@ public class RgxGen {
             return gv.getString();
         }
         throw new RgxGenGenerationException("Could not generate a value satisfying ^ and $ in '" + pattern + "'. "
-                + "Check the repetition configuration (GENERATION_MINIMUM_REPETITION, INFINITE_PATTERN_REPETITION).");
+                + "Check the repetition configuration (GENERATION_MINIMUM_REPETITION, INFINITE_PATTERN_REPETITION) "
+                + "or increase RgxGenOption.ANCHOR_MAX_RESTARTS.");
     }
 
     private AnchorContexts anchorContexts() {
@@ -265,23 +249,24 @@ public class RgxGen {
             return generateNotMatchingOnce(random);
         }
         Pattern p = verifier();
-        if (hasLookarounds) {
-            // A value generated ignoring the lookarounds that fails verification is a plausible not matching value:
-            // it satisfies everything but the lookarounds.
-            for (int i = 0; i < LOOKAROUND_VIOLATION_ATTEMPTS; i++) {
-                String candidate = generateOnce(random);
-                if (!p.matcher(candidate).matches()) {
-                    return candidate;
-                }
-            }
-        }
+        // One budget of attempts, spent in phases: lookaround violations, then near misses, then INVERT
         int maxAttempts = RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
-        boolean nearMiss = RgxGenOption.NOT_MATCHING_STRATEGY.getFromPropertiesOrDefault(properties) == NotMatchingStrategy.NEAR_MISS;
+        int lookaroundViolationAttempts = hasLookarounds
+                ? RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS.getFromPropertiesOrDefault(properties)
+                : 0;
+        int nearMissAttempts = RgxGenOption.NOT_MATCHING_STRATEGY.getFromPropertiesOrDefault(properties) == NotMatchingStrategy.NEAR_MISS
+                ? RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS.getFromPropertiesOrDefault(properties)
+                : 0;
         for (int i = 0; i < maxAttempts; i++) {
-            // NEAR_MISS: the first attempts break one part of a matching value; then (or if there is nothing to break) INVERT
-            String candidate = nearMiss && i < NEAR_MISS_ATTEMPTS
-                    ? generateNearMissOnce(random).orElseGet(() -> generateNotMatchingOnce(random))
-                    : generateNotMatchingOnce(random);
+            String candidate;
+            if (i < lookaroundViolationAttempts) {
+                // Generated ignoring the lookarounds: if it fails verification, everything but a lookaround matches
+                candidate = generateOnce(random);
+            } else if (i - lookaroundViolationAttempts < nearMissAttempts) {
+                candidate = generateNearMissOnce(random).orElseGet(() -> generateNotMatchingOnce(random));
+            } else {
+                candidate = generateNotMatchingOnce(random);
+            }
             if (!p.matcher(candidate).matches()) {
                 return candidate;
             }

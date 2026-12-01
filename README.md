@@ -205,7 +205,8 @@ Things to keep in mind:
 - `iterateUnique()` skips values that do not satisfy the lookarounds. When more than
   `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS` (default 10000) values in a row are skipped, the iteration stops.
 - `getUniqueEstimation()` is an upper bound for patterns with lookarounds.
-- `generateNotMatching()` prefers values that satisfy everything but a lookaround.
+- `generateNotMatching()` first tries values that satisfy everything but a lookaround:
+  `RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS` (default 10) of the `NOT_MATCHING_MAX_ATTEMPTS` attempts.
 - Verification uses Java's regex semantics. With a custom `WHITESPACE_DEFINITION` that includes characters that are not
   matched by Java's `\s`, values might be rejected.
 
@@ -222,7 +223,8 @@ Things to keep in mind:
 back reference (one character replaced, removed or inserted), a repetition (one repetition too few or too many), an
 anchor
 (a character before `^` or after `$`), or a negative lookaround (text the lookaround forbids). The values look like the
-matching ones, which makes them useful to test validators. When no near miss is found, `INVERT` is used.
+matching ones, which makes them useful to test validators. When no near miss is found within
+`RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS` (default 100) attempts, `INVERT` is used for the remaining attempts.
 
 ```java
 RgxGenProperties properties = new RgxGenProperties();
@@ -232,7 +234,7 @@ RgxGen rgxGen = RgxGen.parse(properties, "\\d{4}-\\d{2}-\\d{2}");
 
 Every value is verified with `java.util.regex.Pattern` against the whole pattern; if it still matches, another value is
 generated. The number of attempts is limited by `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS` (default 1000), after which
-`RgxGenGenerationException` is thrown.
+`RgxGenGenerationException` is thrown. The near miss and lookaround attempts above count against this limit.
 
 - "Not matching" means the whole value does not match (`Matcher.matches()`). The value may still *contain* a match:
   for example, for `\d+` the value `x1` is a valid not matching value.
@@ -338,6 +340,9 @@ repetition counts that can produce a matching value. For example:
   final line terminator, as in Java). `a$\n^b` matches nothing.
 - `$` is generated as the end of the value. A line terminator after `$` is only generated when the pattern contains
   it, e.g. `a$\n` generates `a\n`.
+- Rarely, a choice turns out to break the anchors only later, e.g. in `(\n?)$\1` choosing `\n` breaks `$` only when
+  the back reference repeats it. Then generation restarts, up to `RgxGenOption.ANCHOR_MAX_RESTARTS` (default 100)
+  times, after which `RgxGenGenerationException` is thrown.
 
 ## Other tools to generate values by regex and why this might be better
 

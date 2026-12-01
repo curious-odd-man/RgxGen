@@ -96,6 +96,22 @@ public class RgxGenOption<T> {
     public static final RgxGenOption<List<WhitespaceChar>> WHITESPACE_DEFINITION = new RgxGenOption<>("whitespace.matches", Arrays.asList(WhitespaceChar.SPACE, WhitespaceChar.TAB));
 
     /**
+     * Maximum number of times a single generation is restarted when the {@code ^} and {@code $} anchors cannot be
+     * satisfied on the path chosen so far.
+     * <p>
+     * For patterns with {@code ^} or {@code $} in the middle, RgxGen only chooses alternatives and repetition counts that
+     * can still produce a matching value, so a restart is rarely needed. It is needed when a choice cannot be steered,
+     * for example a back reference ({@code \1}) repeating text that contains an anchor, or a repetition count forced by
+     * {@link #GENERATION_MINIMUM_REPETITION}. Each restart discards the partial value and generates from the beginning.
+     * If all restarts fail, a {@link com.github.curiousoddman.rgxgen.RgxGenGenerationException} is thrown.
+     * <p>
+     * Patterns without anchors are never restarted. Values below 1 are treated as 1.
+     *
+     * @defaultValue 100
+     */
+    public static final RgxGenOption<Integer> ANCHOR_MAX_RESTARTS = new RgxGenOption<>("generation.anchor.max.restarts", 100);
+
+    /**
      * Maximum number of attempts to generate a value for a pattern with lookarounds ({@code (?=...)}, {@code (?!...)},
      * {@code (?<=...)}, {@code (?<!...)}).
      * <p>
@@ -113,6 +129,13 @@ public class RgxGenOption<T> {
      * <p>
      * Not matching values are verified with {@link java.util.regex.Pattern} against the whole pattern. If none of the
      * attempts produces a not matching value, a {@link com.github.curiousoddman.rgxgen.RgxGenGenerationException} is thrown.
+     * The attempts are made in this order, all counted against this limit:
+     * <ol>
+     *     <li>{@link #NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS} values violating only a lookaround (patterns with
+     *     lookarounds only),</li>
+     *     <li>{@link #NOT_MATCHING_NEAR_MISS_ATTEMPTS} near misses ({@link NotMatchingStrategy#NEAR_MISS} only),</li>
+     *     <li>{@link NotMatchingStrategy#INVERT} values for the remaining attempts.</li>
+     * </ol>
      * Verification is skipped when Java cannot compile the pattern, or when {@link #DOT_MATCHES_ONLY} or
      * {@link #WHITESPACE_DEFINITION} is set (except for patterns with lookarounds, which are always verified).
      *
@@ -129,6 +152,33 @@ public class RgxGenOption<T> {
      * @defaultValue {@link NotMatchingStrategy#NEAR_MISS}
      */
     public static final RgxGenOption<NotMatchingStrategy> NOT_MATCHING_STRATEGY = new RgxGenOption<>("generation.not.matching.strategy", NotMatchingStrategy.NEAR_MISS);
+
+    /**
+     * {@link NotMatchingStrategy#NEAR_MISS}: how many of the {@link #NOT_MATCHING_MAX_ATTEMPTS} attempts break one part
+     * of a matching value. The remaining attempts use {@link NotMatchingStrategy#INVERT}.
+     * <p>
+     * A near miss can still match the pattern, for example deleting a character from {@code a+b+} that repeats {@code a}
+     * twice gives a value that matches. Such values are rejected and another near miss is tried. For patterns where
+     * most near misses still match, a lower value reaches the {@code INVERT} fallback sooner.
+     * {@code 0} makes {@code NEAR_MISS} behave as {@code INVERT}. Ignored for {@link NotMatchingStrategy#INVERT}.
+     *
+     * @defaultValue 100
+     */
+    public static final RgxGenOption<Integer> NOT_MATCHING_NEAR_MISS_ATTEMPTS = new RgxGenOption<>("generation.not.matching.near.miss.attempts", 100);
+
+    /**
+     * For patterns with lookarounds ({@code (?=...)}, {@code (?!...)}, {@code (?<=...)}, {@code (?<!...)}): how many of
+     * the {@link #NOT_MATCHING_MAX_ATTEMPTS} attempts are spent first on values that violate only a lookaround.
+     * <p>
+     * Such a value is generated like a matching value, but ignoring the lookarounds. If it does not satisfy the
+     * lookarounds, it is returned as the not matching value: everything but a lookaround matches, e.g. {@code BG123456}
+     * for {@code ^(?!BG)[A-Z]{2}[0-9]{6}$}. When lookarounds are rarely violated (here: in 1 of 676 values), these
+     * attempts are mostly wasted, so the default is low. The remaining attempts are made according to
+     * {@link #NOT_MATCHING_STRATEGY}. {@code 0} disables this step.
+     *
+     * @defaultValue 10
+     */
+    public static final RgxGenOption<Integer> NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS = new RgxGenOption<>("generation.not.matching.lookaround.violation.attempts", 10);
 
     /**
      * Unique values iteration for patterns with lookarounds or with anchors ({@code ^}, {@code $}) in the middle of the
