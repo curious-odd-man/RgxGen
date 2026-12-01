@@ -32,9 +32,10 @@ public class IncrementalLengthIteratorSupplier implements Supplier<StringIterato
 
     /**
      * Creates a supplier for IncrementalLengthIterator
+     *
      * @param iteratorSupplier see {@link IncrementalLengthIterator}
-     * @param min see {@link IncrementalLengthIterator}
-     * @param max see {@link IncrementalLengthIterator}
+     * @param min              see {@link IncrementalLengthIterator}
+     * @param max              see {@link IncrementalLengthIterator}
      */
     public IncrementalLengthIteratorSupplier(Supplier<StringIterator> iteratorSupplier, int min, int max) {
         aMin = min;
