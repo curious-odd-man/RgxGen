@@ -2,7 +2,10 @@ package com.github.curiousoddman.rgxgen.config;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
 import com.github.curiousoddman.rgxgen.model.WhitespaceChar;
+import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.random.RandomGenerator;
@@ -38,12 +41,13 @@ public class WhitespaceConfigurationTests {
         }
     }
 
-    @Test
-    void notMatchingGenerationAlwaysExcludesAllWhitespacesTest() {
+    @ParameterizedTest
+    @MethodSource("com.github.curiousoddman.rgxgen.testutil.TestingUtilities#notMatchingStrategies")
+    void notMatchingGenerationAlwaysExcludesAllWhitespacesTest(NotMatchingStrategy strategy) {
         RandomGenerator random = newRandom(100500);
         Pattern pattern = Pattern.compile("\\s");
         for (int i = 0; i < LARGE_COUNT_OF_ITERATIONS; i++) {
-            String generated = RgxGen.parse("\\s").generateNotMatching(random);
+            String generated = TestingUtilities.parse("\\s", strategy).generateNotMatching(random);
             assertFalse(pattern.matcher(generated).matches(), "Failed for value '" + generated + '\'');
         }
     }
@@ -68,13 +72,19 @@ public class WhitespaceConfigurationTests {
         }
     }
 
-    @Test
-    void notMatchingGenerationWithinSquareBracketsTest() {
+    @ParameterizedTest
+    @MethodSource("com.github.curiousoddman.rgxgen.testutil.TestingUtilities#notMatchingStrategies")
+    void notMatchingGenerationWithinSquareBracketsTest(NotMatchingStrategy strategy) {
         RandomGenerator random = newRandom(100500);
-        Pattern pattern = Pattern.compile("[^a\\s]");
+        Pattern invertShape = Pattern.compile("[^a\\s]");
+        Pattern original = Pattern.compile("[a\\s]");
         for (int i = 0; i < COUNT_OF_ITERATIONS; i++) {
-            String generated = RgxGen.parse("[a\\s]").generateNotMatching(random);
-            assertTrue(pattern.matcher(generated).matches(), "Failed for value '" + generated + '\'');
+            String generated = TestingUtilities.parse("[a\\s]", strategy).generateNotMatching(random);
+            assertFalse(original.matcher(generated).matches(), "Failed for value '" + generated + '\'');
+            if (strategy == NotMatchingStrategy.INVERT) {
+                // INVERT replaces the character with exactly one character outside the class
+                assertTrue(invertShape.matcher(generated).matches(), "Failed for value '" + generated + '\'');
+            }
         }
     }
 

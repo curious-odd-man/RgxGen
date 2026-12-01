@@ -32,6 +32,7 @@ public class GenerationVisitorBuilder {
     private Map<Integer, String> aGroupsValues;
     private RgxGenProperties aProperties;
     private AnchorAnalysis aAnchorAnalysis;
+    private GenerationRecorder aRecorder;
 
 
     public GenerationVisitorBuilder(boolean generateMatching) {
@@ -60,6 +61,7 @@ public class GenerationVisitorBuilder {
                 visitor = new GenerationVisitor(aRandom, aGroupsValues, aProperties);
             }
             visitor.setAnchorAnalysis(aAnchorAnalysis);
+            visitor.setRecorder(aRecorder);
             return visitor;
         } else {
             if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(aProperties)) {
@@ -76,6 +78,14 @@ public class GenerationVisitorBuilder {
      */
     public GenerationVisitorBuilder withAnchorAnalysis(AnchorAnalysis anchorAnalysis) {
         aAnchorAnalysis = anchorAnalysis;
+        return this;
+    }
+
+    /**
+     * Receives where each node's output is in the generated value. Only used for matching values.
+     */
+    GenerationVisitorBuilder withRecorder(GenerationRecorder recorder) {
+        aRecorder = recorder;
         return this;
     }
 

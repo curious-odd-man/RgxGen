@@ -58,6 +58,10 @@ public class GenerationVisitor implements NodeVisitor {
      * States the node being visited is allowed to finish in, so that the rest of the pattern can still be generated.
      */
     private int aNeed = AnchorState.ALL_MASK;
+    /**
+     * Receives where each node's output is; {@code null} when not needed.
+     */
+    private GenerationRecorder aRecorder;
 
     protected GenerationVisitor(RandomGenerator random, Map<Integer, String> groupValues, RgxGenProperties properties) {
         aRandom = random;
@@ -77,6 +81,23 @@ public class GenerationVisitor implements NodeVisitor {
      */
     void setAnchorAnalysis(AnchorAnalysis anchorAnalysis) {
         aAnchors = anchorAnalysis;
+    }
+
+    void setRecorder(GenerationRecorder recorder) {
+        aRecorder = recorder;
+    }
+
+    /**
+     * Reports the output of a leaf, {@code [start, current length)}. Every {@code visit} method that emits characters,
+     * including overriding methods in subclasses, should call it after emitting them.
+     *
+     * @param leaf  a leaf node of the pattern
+     * @param start length of the generated value before the leaf was generated
+     */
+    protected final void recordLeaf(Node leaf, int start) {
+        if (aRecorder != null) {
+            aRecorder.leaf(leaf, start, aStringBuilder.length());
+        }
     }
 
     /**
@@ -124,9 +145,11 @@ public class GenerationVisitor implements NodeVisitor {
     @Override
     public void visit(SymbolSet node) {
         advanceState(node);
+        int start = aStringBuilder.length();
         SymbolSetIndexer indexer = node.getSymbolSetIndexer();
         int idx = aRandom.nextInt(indexer.size());
         aStringBuilder.append(indexer.get(idx));
+        recordLeaf(node, start);
     }
 
     @Override
@@ -153,7 +176,9 @@ public class GenerationVisitor implements NodeVisitor {
     @Override
     public void visit(FinalSymbol node) {
         advanceState(node);
+        int start = aStringBuilder.length();
         aStringBuilder.append(node.getValue());
+        recordLeaf(node, start);
     }
 
     @Override
@@ -164,9 +189,14 @@ public class GenerationVisitor implements NodeVisitor {
                 minMax.min() + aRandom.nextInt(minMax.max() + 1 - minMax.min());
 
         if (aAnchors == null) {
+            int[] bounds = aRecorder == null ? null : new int[repeat + 1];
             for (int i = 0; i < repeat; ++i) {
+                if (bounds != null) {
+                    bounds[i] = aStringBuilder.length();
+                }
                 node.getNode().visit(this);
             }
+            recordRepeat(node, bounds, repeat);
             return;
         }
         TransferPowers powers = aAnchors.repeatRange(node).powers();
@@ -177,12 +207,24 @@ public class GenerationVisitor implements NodeVisitor {
                 throw new DeadEndException("No repetition count can satisfy anchors in " + node);
             }
         }
+        int[] bounds = aRecorder == null ? null : new int[repeat + 1];
         for (int i = 0; i < repeat; ++i) {
+            if (bounds != null) {
+                bounds[i] = aStringBuilder.length();
+            }
             // The remaining iterations must still be able to finish in one of the needed states
             aNeed = powers.power(repeat - i - 1L).preImage(need);
             node.getNode().visit(this);
         }
         aNeed = need;
+        recordRepeat(node, bounds, repeat);
+    }
+
+    private void recordRepeat(Repeat node, int[] bounds, int repeat) {
+        if (bounds != null) {
+            bounds[repeat] = aStringBuilder.length();
+            aRecorder.repeat(node, bounds);
+        }
     }
 
     @Override
@@ -213,7 +255,9 @@ public class GenerationVisitor implements NodeVisitor {
     public void visit(GroupRef node) {
         String value = aGroupValues.getOrDefault(node.getIndex(), "");
         advanceStateForValue(value, node);
+        int start = aStringBuilder.length();
         aStringBuilder.append(value);
+        recordLeaf(node, start);
     }
 
     @Override
@@ -226,6 +270,9 @@ public class GenerationVisitor implements NodeVisitor {
     @Override
     public void visit(AnchorNode anchorNode) {
         advanceState(anchorNode);
+        if (aRecorder != null) {
+            aRecorder.position(anchorNode, aStringBuilder.length());
+        }
     }
 
     /**
@@ -233,6 +280,9 @@ public class GenerationVisitor implements NodeVisitor {
      */
     @Override
     public void visit(Lookaround node) {
+        if (aRecorder != null) {
+            aRecorder.position(node, aStringBuilder.length());
+        }
     }
 
     public String getString() {

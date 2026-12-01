@@ -121,6 +121,16 @@ public class RgxGenOption<T> {
     public static final RgxGenOption<Integer> NOT_MATCHING_MAX_ATTEMPTS = new RgxGenOption<>("generation.not.matching.max.attempts", 1000);
 
     /**
+     * How not matching values are generated, see {@link NotMatchingStrategy}.
+     * <p>
+     * {@link NotMatchingStrategy#NEAR_MISS} falls back to {@link NotMatchingStrategy#INVERT} when Java's verdict cannot be
+     * used to verify values (see {@link #NOT_MATCHING_MAX_ATTEMPTS}), or when no near miss is found.
+     *
+     * @defaultValue {@link NotMatchingStrategy#NEAR_MISS}
+     */
+    public static final RgxGenOption<NotMatchingStrategy> NOT_MATCHING_STRATEGY = new RgxGenOption<>("generation.not.matching.strategy", NotMatchingStrategy.NEAR_MISS);
+
+    /**
      * Unique values iteration for patterns with lookarounds or with anchors ({@code ^}, {@code $}) in the middle of the
      * pattern might need to skip values that do not match. This option limits how many values in a row can be skipped.
      * When the limit is reached, the iteration stops: {@code hasNext()} returns {@code false}.

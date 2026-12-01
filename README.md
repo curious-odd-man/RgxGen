@@ -211,15 +211,36 @@ Things to keep in mind:
 
 ### Not matching values
 
-`generateNotMatching()` builds a value that breaks the pattern locally (e.g. a different character instead of a literal)
-and then verifies it with `java.util.regex.Pattern` against the whole pattern; if it still matches, another value is
+`generateNotMatching()` supports two strategies, chosen with `RgxGenOption.NOT_MATCHING_STRATEGY`:
+
+| Strategy              | How a not matching value is built                               | Example for `\d{4}-\d{2}-\d{2}` |
+|-----------------------|-----------------------------------------------------------------|---------------------------------|
+| `NEAR_MISS` (default) | Generate a matching value, then break exactly one part of it    | `2024-1-05`, `2024-1x-05`       |
+| `INVERT`              | Break every part of the pattern (the only behaviour before 4.0) | `@m[G].nYq>`                    |
+
+`NEAR_MISS` breaks one of: a character class (one character outside the class, or the character removed), a literal or
+back reference (one character replaced, removed or inserted), a repetition (one repetition too few or too many), an
+anchor
+(a character before `^` or after `$`), or a negative lookaround (text the lookaround forbids). The values look like the
+matching ones, which makes them useful to test validators. When no near miss is found, `INVERT` is used.
+
+```java
+RgxGenProperties properties = new RgxGenProperties();
+RgxGenOption.NOT_MATCHING_STRATEGY.setInProperties(properties, NotMatchingStrategy.INVERT);   // the pre-4.0 behaviour
+RgxGen rgxGen = RgxGen.parse(properties, "\\d{4}-\\d{2}-\\d{2}");
+```
+
+Every value is verified with `java.util.regex.Pattern` against the whole pattern; if it still matches, another value is
 generated. The number of attempts is limited by `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS` (default 1000), after which
 `RgxGenGenerationException` is thrown.
 
 - "Not matching" means the whole value does not match (`Matcher.matches()`). The value may still *contain* a match:
   for example, for `\d+` the value `x1` is a valid not matching value.
 - Verification is skipped when Java cannot compile the pattern, or when `DOT_MATCHES_ONLY` or `WHITESPACE_DEFINITION`
-  is set, because then Java's verdict can differ from RgxGen's. Patterns with lookarounds are always verified.
+  is set, because then Java's verdict can differ from RgxGen's. Then `INVERT` is used, without verification. Patterns
+  with lookarounds are always verified.
+- A pattern that matches every printable string, such as `[^\n]*`, has no printable not matching value:
+  `RgxGenGenerationException` is thrown.
 
 ### Estimation
 
@@ -249,8 +270,8 @@ It is suggested to avoid using such infinite patterns to generate data based on 
 
 ### Not matching values generation
 
-The general rule is - I am trying to generate not matching strings of same length as would be matching strings, though
-it is not always possible.
+With the `INVERT` strategy, the general rule is - I am trying to generate not matching strings of same length as would
+be matching strings, though it is not always possible.
 For example pattern `.` - any symbol - would yield empty string as not matching string.
 Another example `a{0,2}` - for this pattern not matching string would be an empty string, but I would only generate
 the resulting strings of 1 or 2 symbols long.

@@ -1,5 +1,6 @@
 package com.github.curiousoddman.rgxgen;
 
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
 import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -94,10 +95,14 @@ public class CompleteTests {
         assertTrue(matches(aRegex, s, aUseFind), "Text: '" + s + "'does not match pattern " + aRegex);
     }
 
-    @ParameterizedTest(name = "{index}: {0}")
-    @MethodSource("getData")
-    public void generateNotMatchingTest(String aName, boolean aUseFind, String aRegex, int aSeed) {
-        RgxGen rgxGen = RgxGen.parse(aRegex);
+    public static Stream<Arguments> getDataWithStrategies() {
+        return TestingUtilities.withNotMatchingStrategies(getData());
+    }
+
+    @ParameterizedTest(name = "{index}: {0} {4}")
+    @MethodSource("getDataWithStrategies")
+    public void generateNotMatchingTest(String aName, boolean aUseFind, String aRegex, int aSeed, NotMatchingStrategy strategy) {
+        RgxGen rgxGen = TestingUtilities.parse(aRegex, strategy);
         String s = rgxGen.generateNotMatching(TestingUtilities.newRandom(aSeed));
         assertFalse(matches(aRegex, s, aUseFind), "Text: '" + s + "'does not match pattern " + aRegex);
     }

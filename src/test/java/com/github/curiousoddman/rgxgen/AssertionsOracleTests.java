@@ -16,11 +16,14 @@ package com.github.curiousoddman.rgxgen;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
 import com.github.curiousoddman.rgxgen.data.DollarAndCaretPatterns;
 import com.github.curiousoddman.rgxgen.data.LookaroundPatterns;
 import com.github.curiousoddman.rgxgen.parsing.dflt.PatternDoesNotMatchAnythingException;
+import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -86,6 +89,25 @@ public class AssertionsOracleTests {
         void estimationIsExact(DollarAndCaretPatterns.Optimizable p) {
             Optional<BigInteger> estimation = RgxGen.parse(p.getPattern()).getUniqueEstimation();
             assertEquals(Optional.of(BigInteger.valueOf(p.getUniqueValues().size())), estimation);
+        }
+
+        public static Stream<Arguments> optimizablePatternsWithStrategies() {
+            return TestingUtilities.withNotMatchingStrategies(Arrays.stream(DollarAndCaretPatterns.Optimizable.values()).map(Arguments::of));
+        }
+
+        /**
+         * Not matching values of patterns with anchors in the middle, for both strategies.
+         */
+        @ParameterizedTest(name = "{0} {1}")
+        @MethodSource("optimizablePatternsWithStrategies")
+        void notMatchingValuesDoNotMatch(DollarAndCaretPatterns.Optimizable p, NotMatchingStrategy strategy) {
+            Pattern compiled = Pattern.compile(p.getPattern());
+            RgxGen rgxGen = TestingUtilities.parse(p.getPattern(), strategy);
+            Random random = new Random(11);
+            for (int i = 0; i < 500; i++) {
+                String value = rgxGen.generateNotMatching(random);
+                assertFalse(compiled.matcher(value).matches(), () -> "Not matching value '" + value + "' matches " + p.getPattern());
+            }
         }
 
         @ParameterizedTest
@@ -185,11 +207,15 @@ public class AssertionsOracleTests {
             collectUnique(RgxGen.parse(p.getPattern()), p.getPattern(), 200);
         }
 
-        @ParameterizedTest
-        @EnumSource(LookaroundPatterns.class)
-        void notMatchingValuesDoNotMatch(LookaroundPatterns p) {
+        public static Stream<Arguments> lookaroundPatternsWithStrategies() {
+            return TestingUtilities.withNotMatchingStrategies(Arrays.stream(LookaroundPatterns.values()).map(Arguments::of));
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @MethodSource("lookaroundPatternsWithStrategies")
+        void notMatchingValuesDoNotMatch(LookaroundPatterns p, NotMatchingStrategy strategy) {
             Pattern compiled = Pattern.compile(p.getPattern());
-            RgxGen rgxGen = RgxGen.parse(p.getPattern());
+            RgxGen rgxGen = TestingUtilities.parse(p.getPattern(), strategy);
             Random random = new Random(3);
             for (int i = 0; i < 500; i++) {
                 String value = rgxGen.generateNotMatching(random);

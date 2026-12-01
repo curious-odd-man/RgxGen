@@ -45,6 +45,13 @@ public class Lookaround extends Node implements SingleChildNode {
         aNode = node;
     }
 
+    /**
+     * @return true for {@code (?!...)} and {@code (?<!...)}
+     */
+    public boolean isNegative() {
+        return aType.isNegative();
+    }
+
     @Override
     public Node getNode() {
         return aNode;

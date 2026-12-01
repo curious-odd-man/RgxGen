@@ -19,6 +19,7 @@ package com.github.curiousoddman.rgxgen;
 import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
 import com.github.curiousoddman.rgxgen.analysis.AnchorContexts;
 import com.github.curiousoddman.rgxgen.analysis.AnchorCounting;
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
@@ -74,6 +75,12 @@ public class RgxGen {
      * matching values. Often the lookarounds rarely fail, so only a few attempts.
      */
     private static final int LOOKAROUND_VIOLATION_ATTEMPTS = 10;
+
+    /**
+     * {@link NotMatchingStrategy#NEAR_MISS}: how many near miss candidates are tried before falling back to
+     * {@link NotMatchingStrategy#INVERT} for the remaining attempts.
+     */
+    private static final int NEAR_MISS_ATTEMPTS = 100;
 
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
@@ -272,8 +279,12 @@ public class RgxGen {
             }
         }
         int maxAttempts = RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
+        boolean nearMiss = RgxGenOption.NOT_MATCHING_STRATEGY.getFromPropertiesOrDefault(properties) == NotMatchingStrategy.NEAR_MISS;
         for (int i = 0; i < maxAttempts; i++) {
-            String candidate = generateNotMatchingOnce(random);
+            // NEAR_MISS: the first attempts break one part of a matching value; then (or if there is nothing to break) INVERT
+            String candidate = nearMiss && i < NEAR_MISS_ATTEMPTS
+                    ? generateNearMissOnce(random).orElseGet(() -> generateNotMatchingOnce(random))
+                    : generateNotMatchingOnce(random);
             if (!p.matcher(candidate).matches()) {
                 return candidate;
             }
@@ -295,6 +306,14 @@ public class RgxGen {
             return true;
         } catch (RgxGenGenerationException e) {
             return false;
+        }
+    }
+
+    private Optional<String> generateNearMissOnce(RandomGenerator random) {
+        try {
+            return NearMissGenerator.generate(node, random, properties, patternAnchorAnalysis == null ? null : generationAnchorAnalysis());
+        } catch (GenerationVisitor.DeadEndException e) {
+            return Optional.empty();
         }
     }
 

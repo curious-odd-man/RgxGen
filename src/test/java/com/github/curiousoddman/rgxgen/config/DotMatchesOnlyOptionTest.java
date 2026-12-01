@@ -20,7 +20,10 @@ package com.github.curiousoddman.rgxgen.config;
 import com.github.curiousoddman.rgxgen.RgxGen;
 import com.github.curiousoddman.rgxgen.model.RgxGenCharsDefinition;
 import com.github.curiousoddman.rgxgen.model.UnicodeCategory;
+import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.math.BigInteger;
 import java.util.random.RandomGenerator;
@@ -68,9 +71,10 @@ class DotMatchesOnlyOptionTest {
         }
     }
 
-    @Test
-    void verifyUnicodeGenerationNotMatchingTest() {
-        RgxGenProperties properties = new RgxGenProperties();
+    @ParameterizedTest
+    @MethodSource("com.github.curiousoddman.rgxgen.testutil.TestingUtilities#notMatchingStrategies")
+    void verifyUnicodeGenerationNotMatchingTest(NotMatchingStrategy strategy) {
+        RgxGenProperties properties = TestingUtilities.withNotMatchingStrategy(new RgxGenProperties(), strategy);
         Pattern pattern = Pattern.compile("\\p{InCyrillic}");
         RgxGenOption.DOT_MATCHES_ONLY.setInProperties(properties, RgxGenCharsDefinition.of(UnicodeCategory.IN_CYRILLIC));
         RandomGenerator random = newRandom(100500);
