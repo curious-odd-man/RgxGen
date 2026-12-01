@@ -24,8 +24,6 @@ import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
-import com.github.curiousoddman.rgxgen.lineages.PathGraph;
-import com.github.curiousoddman.rgxgen.lineages.PathGraphBuilder;
 import com.github.curiousoddman.rgxgen.nodes.Node;
 import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
@@ -48,7 +46,6 @@ public class RgxGen {
     private final String pattern;
     private final Node node;
     private final RgxGenProperties properties;
-    private PathGraph pathGraph;
     /**
      * Patterns with lookarounds are generated ignoring them, then verified with {@link #verifier}.
      */
@@ -354,16 +351,5 @@ public class RgxGen {
 
     public void visit(NodeVisitor customVisitor) {
         node.visit(customVisitor);
-    }
-
-    /**
-     * Graph of all paths through the pattern, for debugging and visualisation ({@link PathGraph#toPlantUml()}).
-     * Built on first use.
-     */
-    public PathGraph getPathGraph() {
-        if (pathGraph == null) {
-            pathGraph = PathGraphBuilder.build(node);
-        }
-        return pathGraph;
     }
 }
