@@ -1,1 +1,0 @@
-SymbolSet{originalMatchType=POSITIVE, positiveGenerationChars=RgxGenCharsDefinition{rangeList=[], characters=[\t,  ]}, negativeMatchExclusion=RgxGenCharsDefinition{rangeList=[], characters=[\t, \n, , \f, \r,  ]}, isAscii=true, symbolRanges=[], symbols=[\t,  ]} `[\s]`
