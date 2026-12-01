@@ -60,7 +60,7 @@ public class SquareBracketsParsingTests {
 
         @Override
         public String extension() {
-            return ".puml";
+            return ".txt";
         }
     }
 
