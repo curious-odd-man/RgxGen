@@ -91,7 +91,7 @@ public class PrettyPrintVisitor implements NodeVisitor {
     }
 
     @Override
-    public void visit(NotSymbol node) {
+    public void visit(Lookaround node) {
         appendLine(node);
         visitChildren(node);
     }
@@ -104,6 +104,12 @@ public class PrettyPrintVisitor implements NodeVisitor {
 
     @Override
     public void visit(Group node) {
+        appendLine(node);
+        visitChildren(node);
+    }
+
+    @Override
+    public void visit(AnchorNode node) {
         appendLine(node);
         visitChildren(node);
     }

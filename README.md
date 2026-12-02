@@ -25,10 +25,10 @@ This is a java library that, given a regex pattern, allows to:
 
 Build status:
 
-|                                                                                             Latest Release                                                                                             |                                                                                          Latest snapshot                                                                                           |
-|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+|                                                                                                   Latest Release                                                                                                    |                                                                                                 Latest snapshot                                                                                                  |
+|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
 | [![CodeQL](https://github.com/curious-odd-man/RgxGen/actions/workflows/codeql-analysis.yml/badge.svg?branch=master&style=plastic)](https://github.com/curious-odd-man/RgxGen/actions/workflows/codeql-analysis.yml) | [![CodeQL](https://github.com/curious-odd-man/RgxGen/actions/workflows/codeql-analysis.yml/badge.svg?branch=dev&style=plastic)](https://github.com/curious-odd-man/RgxGen/actions/workflows/codeql-analysis.yml) |
-|                                 [![codecov](https://codecov.io/gh/curious-odd-man/RgxGen/branch/master/graph/badge.svg)](https://codecov.io/gh/curious-odd-man/RgxGen)                                 |                                [![codecov](https://codecov.io/gh/curious-odd-man/RgxGen/branch/dev/graph/badge.svg)](https://codecov.io/gh/curious-odd-man/RgxGen)                                 |
+|                                       [![codecov](https://codecov.io/gh/curious-odd-man/RgxGen/branch/master/graph/badge.svg)](https://codecov.io/gh/curious-odd-man/RgxGen)                                        |                                       [![codecov](https://codecov.io/gh/curious-odd-man/RgxGen/branch/dev/graph/badge.svg)](https://codecov.io/gh/curious-odd-man/RgxGen)                                        |
 
 ## Try it now!!!
 
@@ -62,11 +62,11 @@ see [#91](https://github.com/curious-odd-man/RgxGen/issues/91).
 ```java
 public class Main {
     public static void main(String[] args) {
-        RgxGen rgxGen = RgxGen.parse("[^0-9]*[12]?[0-9]{1,2}[^0-9]*");       // Create generator
-        String s = rgxGen.generate();                                        // Generate new random value
-        Optional<BigInteger> estimation = rgxGen.getUniqueEstimation();      // The estimation (not accurate, see Limitations) how much unique values can be generated with that pattern.
-        StringIterator uniqueStrings = rgxGen.iterateUnique();               // Iterate over unique values (not accurate, see Limitations)
-        String notMatching = rgxGen.generateNotMatching();                   // Generate not matching string
+        RgxGen               rgxGen        = RgxGen.parse("[^0-9]*[12]?[0-9]{1,2}[^0-9]*");       // Create generator
+        String               s             = rgxGen.generate();                                        // Generate new random value
+        Optional<BigInteger> estimation    = rgxGen.getUniqueEstimation();      // The estimation (not accurate, see Limitations) how much unique values can be generated with that pattern.
+        StringIterator       uniqueStrings = rgxGen.iterateUnique();               // Iterate over unique values (not accurate, see Limitations)
+        String               notMatching   = rgxGen.generateNotMatching();                   // Generate not matching string
     }
 }
 ```
@@ -74,11 +74,11 @@ public class Main {
 ```java
 public class Main {
     public static void main(String[] args) {
-        RgxGen rgxGen = RgxGen.parse("[^0-9]*[12]?[0-9]{1,2}[^0-9]*");       // Create generator
-        Random rnd = new Random(1234);
-        String s = rgxGen.generate(rnd);                                     // Generate first value
-        String s1 = rgxGen.generate(rnd);                                    // Generate second value
-        String s2 = rgxGen.generate(rnd);                                    // Generate third value
+        RgxGen rgxGen      = RgxGen.parse("[^0-9]*[12]?[0-9]{1,2}[^0-9]*");       // Create generator
+        Random rnd         = new Random(1234);
+        String s           = rgxGen.generate(rnd);                                     // Generate first value
+        String s1          = rgxGen.generate(rnd);                                    // Generate second value
+        String s2          = rgxGen.generate(rnd);                                    // Generate third value
         String notMatching = rgxGen.generateNotMatching(rnd);                // Generate not matching string
         // On each launch s, s1 and s2 will be the same
     }
@@ -90,37 +90,38 @@ public class Main {
 <details>
 <summary><b>Supported syntax</b></summary>
 
-|                        Pattern | Description                                                                                                                          |
-|-------------------------------:|--------------------------------------------------------------------------------------------------------------------------------------|
-|                            `.` | Any symbol. See below details - `Dot pattern generated symbols` section.                                                             |
-|                            `?` | One or zero occurrences                                                                                                              |
-|                            `+` | One or more occurrences                                                                                                              |
-|                            `*` | Zero or more occurrences                                                                                                             |
-|                           `\r` | Carriage return `CR` character                                                                                                       |
-|                           `\t` | Tab `	` character                                                                                                                    |
-|                           `\n` | Line feed `LF` character.                                                                                                            |
-|                           `\d` | A digit. Equivalent to `[0-9]`                                                                                                       |
-|                           `\D` | Not a digit. Equivalent to `[^0-9]`                                                                                                  |
-|                           `\s` | Configurable. By default: Space or Tab. See `WHITESPACE_DEFINITION` property.                                                        |
-|                           `\S` | Anything, but Carriage Return, Space, Tab, Newline, Vertical Tab, Form Feed                                                          |
-|                           `\w` | Any word character. Equivalent to `[a-zA-Z0-9_]`                                                                                     |
-|                           `\W` | Anything but a word character. Equivalent to `[^a-zA-Z0-9_]`                                                                         |
-|                           `\i` | Places same value as capture group with index `i`. `i` is any integer number.                                                        |
-|                  `\Q` and `\E` | Any characters between `\Q` and `\E`, including metacharacters, will be treated as literals.                                         |
-|                  `\b` and `\B` | These characters are ignored. No validation is performed!                                                                            |
-|          `\xXX` and `\x{XXXX}` | Hexadecimal value of unicode characters 2 or 4 hexadecimal digits                                                                    |
-|                       `\uXXXX` | Hexadecimal value of unicode characters 4 hexadecimal digits                                                                         |
-|                      `\p{...}` | Any character in class. See details below before use.                                                                                |
-|                      `\P{...}` | Any character not in class. See details below before use.                                                                            |
-|              `{a}` and `{a,b}` | Repeat a; or min a max b times. Use {n,} to repeat at least n times.                                                                 |
-|                        `[...]` | Single character from ones that are inside brackets. `[a-zA-Z]` (dash) also supported                                                |
-|                       `[^...]` | Single character except the ones in brackets. `[^a]` - any symbol except 'a'                                                         |
-|                        `(...)` | To group multiple characters for the repetitions                                                                                     |
-|                 `(?<name>...)` | Named group                                                                                                                          |
-| `foo(?=bar)` and `(?<=foo)bar` | Limited support. Positive lookahead and lookbehind. These are equivalent to `foobar`. Please see `Lookahead and Lookbehind` section. |
-| `foo(?!bar)` and `(?<!foo)bar` | Limited support. Negative lookahead and lookbehind. Please see `Lookahead and Lookbehind` section.                                   |
-|        <code>(a&#124;b)</code> | Alternatives                                                                                                                         |
-|                             \\ | Escape character (use \\\\ (double backslash) to generate single \ character)                                                        |
+|                  Pattern | Description                                                                                                                  |
+|-------------------------:|------------------------------------------------------------------------------------------------------------------------------|
+|                      `.` | Any symbol. See below details - `Dot pattern generated symbols` section.                                                     |
+|                      `?` | One or zero occurrences                                                                                                      |
+|                      `+` | One or more occurrences                                                                                                      |
+|                      `*` | Zero or more occurrences                                                                                                     |
+|                     `\r` | Carriage return `CR` character                                                                                               |
+|                     `\t` | Tab `	` character                                                                                                            |
+|                     `\n` | Line feed `LF` character.                                                                                                    |
+|                     `\d` | A digit. Equivalent to `[0-9]`                                                                                               |
+|                     `\D` | Not a digit. Equivalent to `[^0-9]`                                                                                          |
+|                     `\s` | Configurable. By default: Space or Tab. See `WHITESPACE_DEFINITION` property.                                                |
+|                     `\S` | Anything, but Carriage Return, Space, Tab, Newline, Vertical Tab, Form Feed                                                  |
+|                     `\w` | Any word character. Equivalent to `[a-zA-Z0-9_]`                                                                             |
+|                     `\W` | Anything but a word character. Equivalent to `[^a-zA-Z0-9_]`                                                                 |
+|                     `\i` | Places same value as capture group with index `i`. `i` is any integer number.                                                |
+|            `\Q` and `\E` | Any characters between `\Q` and `\E`, including metacharacters, will be treated as literals.                                 |
+|            `\b` and `\B` | These characters are ignored. No validation is performed!                                                                    |
+|    `\xXX` and `\x{XXXX}` | Hexadecimal value of unicode characters 2 or 4 hexadecimal digits                                                            |
+|                 `\uXXXX` | Hexadecimal value of unicode characters 4 hexadecimal digits                                                                 |
+|                `\p{...}` | Any character in class. See details below before use.                                                                        |
+|                `\P{...}` | Any character not in class. See details below before use.                                                                    |
+|        `{a}` and `{a,b}` | Repeat a; or min a max b times. Use {n,} to repeat at least n times.                                                         |
+|                  `[...]` | Single character from ones that are inside brackets. `[a-zA-Z]` (dash) also supported                                        |
+|                 `[^...]` | Single character except the ones in brackets. `[^a]` - any symbol except 'a'                                                 |
+|                  `(...)` | To group multiple characters for the repetitions                                                                             |
+|           `(?<name>...)` | Named group                                                                                                                  |
+|              `^` and `$` | Start and end of input. Supported anywhere in the pattern, e.g. `(a$\|b)c` only generates `bc`. See `Anchors` section.       |
+| `(?=...)` and `(?<=...)` | Positive lookahead and lookbehind. Zero-width: generated values are verified. Please see `Lookahead and Lookbehind` section. |
+| `(?!...)` and `(?<!...)` | Negative lookahead and lookbehind. Zero-width: generated values are verified. Please see `Lookahead and Lookbehind` section. |
+|  <code>(a&#124;b)</code> | Alternatives                                                                                                                 |
+|                       \\ | Escape character (use \\\\ (double backslash) to generate single \ character)                                                |
 
 RgxGen treats any other characters as literals - those are generated as is.
 
@@ -176,7 +177,7 @@ public class Main {
     public static void main(String[] args) {
         RgxGenProperties properties = new RgxGenProperties();
         RgxGenOption.DOT_MATCHES_ONLY.setInProperties(properties, RgxGenCharsDefinition.of("abc"));
-        RgxGen rgxGen = RgxGen.parse(properties, ".");
+        RgxGen rgxGen         = RgxGen.parse(properties, ".");
         String generatedValue = rgxGen.generate();      // Will produce either "a" or "b" or "c".
     }
 }
@@ -184,9 +185,68 @@ public class Main {
 
 ### Lookahead and Lookbehind
 
-Currently, these two have very limited support. Please refer
-to [#63](https://github.com/curious-odd-man/RgxGen/issues/63).
-I'm currently working on the solution, but I cannot say when I come up with something.
+Lookarounds (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) are zero-width assertions: they never produce characters by
+themselves, they only restrict which values are valid. RgxGen generates a candidate value ignoring lookarounds and
+verifies it with `java.util.regex.Pattern`; if it does not match, another candidate is generated.
+
+```java
+RgxGen rgxGen = RgxGen.parse("^(?!BG|GB)[A-Z]{2}[0-9]{6}$");
+String s = rgxGen.generate();       // e.g. "MP236565", never "BG123456"
+```
+
+Things to keep in mind:
+
+- Very restrictive lookarounds need many attempts. The number of attempts is limited by
+  `RgxGenOption.LOOKAROUND_MAX_ATTEMPTS` (default 1000). When the limit is reached, `RgxGenGenerationException` is
+  thrown.
+- A pattern that cannot match anything throws `RgxGenGenerationException` as well. Note that a positive lookahead at the
+  very end - `foo(?=bar)` - or a positive lookbehind at the very start - `(?<=foo)bar` - can never fully match any
+  string. (Before version 4.0 such patterns generated `foobar`.)
+- `iterateUnique()` skips values that do not satisfy the lookarounds. When more than
+  `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS` (default 10000) values in a row are skipped, the iteration stops.
+- `getUniqueEstimation()` is an upper bound for patterns with lookarounds.
+- `generateNotMatching()` first tries values that satisfy everything but a lookaround:
+  `RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS` (default 10) of the `NOT_MATCHING_MAX_ATTEMPTS` attempts.
+- Verification uses Java's regex semantics. With a custom `WHITESPACE_DEFINITION` that includes characters that are not
+  matched by Java's `\s`, values might be rejected.
+
+### Not matching values
+
+`generateNotMatching()` supports two strategies, chosen with `RgxGenOption.NOT_MATCHING_STRATEGY`:
+
+| Strategy              | How a not matching value is built                               | Example for `\d{4}-\d{2}-\d{2}` |
+|-----------------------|-----------------------------------------------------------------|---------------------------------|
+| `NEAR_MISS` (default) | Generate a matching value, then break exactly one part of it    | `2024-1-05`, `2024-1x-05`       |
+| `INVERT`              | Break every part of the pattern (the only behaviour before 4.0) | `@m[G].nYq>`                    |
+
+`INVERT` regenerates an alternative (`a|b`) whose value still matches it, up to
+`RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS` (default 100) times. Alternatives that match everything, such as `(\s|\S)`,
+are kept as they are, and the other parts of the pattern have to be broken.
+
+`NEAR_MISS` breaks one of: a character class (one character outside the class, or the character removed), a literal or
+back reference (one character replaced, removed or inserted), a repetition (one repetition too few or too many), an
+anchor
+(a character before `^` or after `$`), or a negative lookaround (text the lookaround forbids). The values look like the
+matching ones, which makes them useful to test validators. When no near miss is found within
+`RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS` (default 100) attempts, `INVERT` is used for the remaining attempts.
+
+```java
+RgxGenProperties properties = new RgxGenProperties();
+RgxGenOption.NOT_MATCHING_STRATEGY.setInProperties(properties, NotMatchingStrategy.INVERT);   // the pre-4.0 behaviour
+RgxGen rgxGen = RgxGen.parse(properties, "\\d{4}-\\d{2}-\\d{2}");
+```
+
+Every value is verified with `java.util.regex.Pattern` against the whole pattern; if it still matches, another value is
+generated. The number of attempts is limited by `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS` (default 1000), after which
+`RgxGenGenerationException` is thrown. The near miss and lookaround attempts above count against this limit.
+
+- "Not matching" means the whole value does not match (`Matcher.matches()`). The value may still *contain* a match:
+  for example, for `\d+` the value `x1` is a valid not matching value.
+- Verification is skipped when Java cannot compile the pattern, or when `DOT_MATCHES_ONLY` or `WHITESPACE_DEFINITION`
+  is set, because then Java's verdict can differ from RgxGen's. Then `INVERT` is used, without verification. Patterns
+  with lookarounds are always verified.
+- A pattern that matches every printable string, such as `[^\n]*`, has no printable not matching value:
+  `RgxGenGenerationException` is thrown.
 
 ### Estimation
 
@@ -216,8 +276,8 @@ It is suggested to avoid using such infinite patterns to generate data based on 
 
 ### Not matching values generation
 
-The general rule is - I am trying to generate not matching strings of same length as would be matching strings, though
-it is not always possible.
+With the `INVERT` strategy, the general rule is - I am trying to generate not matching strings of same length as would
+be matching strings, though it is not always possible.
 For example pattern `.` - any symbol - would yield empty string as not matching string.
 Another example `a{0,2}` - for this pattern not matching string would be an empty string, but I would only generate
 the resulting strings of 1 or 2 symbols long.
@@ -266,14 +326,27 @@ Supported keys for categories can be found
 in [
 `com.github.curiousoddman.rgxgen.model.UnicodeCategory`](src/main/java/com/github/curiousoddman/rgxgen/model/UnicodeCategory.java)
 
-### Dollar (`$` - position at the end of string) and Caret (`^` - position at the end of string) anchors
+### Anchors: Dollar (`$` - end of input) and Caret (`^` - start of input)
 
-`$` and `^` symbols are just ignored in current implementation.
-Cases such as `(a$|b)c`, `c(^a|b)`, or `(^a)+` will produce wrong results.
+`^` and `$` are supported anywhere in the pattern. RgxGen analyses the pattern and only chooses alternatives and
+repetition counts that can produce a matching value. For example:
 
-The reasons are similar to those of Lookahead and Lookbehind.
+| Pattern        | Generated values     |
+|----------------|----------------------|
+| `(a$\|b)c`     | `bc`                 |
+| `c(^a\|b)`     | `cb`                 |
+| `(a$\|x){1,2}` | `a`, `x`, `xa`, `xx` |
+| `(^a)+`        | `a`                  |
 
-See [#120](https://github.com/curious-odd-man/RgxGen/issues/120).
+- A pattern where anchors can never be satisfied, such as `a$b` or `x(a$|^b)c`, throws
+  `PatternDoesNotMatchAnythingException` when parsed.
+- There is no multiline mode: `^` is the start of the input and `$` is the end of the input (or the position before a
+  final line terminator, as in Java). `a$\n^b` matches nothing.
+- `$` is generated as the end of the value. A line terminator after `$` is only generated when the pattern contains
+  it, e.g. `a$\n` generates `a\n`.
+- Rarely, a choice turns out to break the anchors only later, e.g. in `(\n?)$\1` choosing `\n` breaks `$` only when
+  the back reference repeats it. Then generation restarts, up to `RgxGenOption.ANCHOR_MAX_RESTARTS` (default 100)
+  times, after which `RgxGenGenerationException` is thrown.
 
 ## Other tools to generate values by regex and why this might be better
 

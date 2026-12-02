@@ -30,6 +30,7 @@ public class CharArrayList extends CharList {
 
     /**
      * Create CharArrayList and initialize it with chars
+     *
      * @param arr initial data
      */
     public CharArrayList(char[] arr) {
@@ -39,6 +40,7 @@ public class CharArrayList extends CharList {
 
     /**
      * Create CharArrayList and reserve space
+     *
      * @param size initial array size
      */
     public CharArrayList(int size) {

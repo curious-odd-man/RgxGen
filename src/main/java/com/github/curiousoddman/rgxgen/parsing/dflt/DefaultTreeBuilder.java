@@ -41,6 +41,8 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
 
     private Node aNode;
     private int aNextGroupIndex = 1;
+    private boolean containsLookarounds = false;
+    private boolean containsAnchors = false;
 
     /**
      * Default implementation of parser and NodeTreeBuilder.
@@ -54,12 +56,6 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
         aCharIterator = new CharIterator(expr);
         this.nodeCreator = nodeCreator;
         this.properties = properties;
-    }
-
-    private static void assertDollarOrCaretCharacter(char currentChar) {
-        if (currentChar != '^' && currentChar != '$') {
-            throw new RgxGenParseException("This method should not be called for character '" + currentChar + "'. Please inform developers.");
-        }
     }
 
     private static MatchType getMatchType(char parsedCharacter, char positiveMatchCharacter) {
@@ -208,8 +204,11 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
 
         Node node = sequenceOrNot(startPos, nodes, choices, isChoice, captureGroupIndex);
 
-        if (groupType.isNegative()) {
-            return nodeCreator.notSymbol(node);
+        if (groupType.isLookaround()) {
+            containsLookarounds = true;
+            Node lookaround = nodeCreator.lookaround(aCharIterator.substringToCurrPos(startPos), groupType, node);
+            aNodesStartPos.put(lookaround, startPos);
+            return lookaround;
         } else {
             return node;
         }
@@ -220,62 +219,6 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             return aNextGroupIndex++;
         }
         return null;
-    }
-
-    /**
-     * There is limited numbed of characters that can precede ^ or follow $.
-     * This method verifies that the pattern is syntactically correct.
-     *
-     * @param currentChar character at current position
-     *                    NOTE! Must be either caret or dollar sign
-     */
-    private void verifyStartEndMarkerConsistency(char currentChar) {
-        assertDollarOrCaretCharacter(currentChar);
-        char charAtPos = aCharIterator.peek(currentChar == '^' ? -2 : 0);
-        String errorText;
-        switch (charAtPos) {
-            // These characters are allowed.
-            // Repetition will be handled later only if it follows these characters.
-            case '+':
-            case '*':
-            case '{':
-            case '?':
-            case 0x00:
-            case '\n':
-            case '\r':
-            case '|':
-                return;
-
-            case '^':
-            case '$':
-                errorText = "Start and end of line markers cannot be put together.";
-                break;
-
-            case '(':
-                if (currentChar == '$') {
-                    errorText = "After dollar only new line is allowed!";
-                } else {
-                    return;
-                }
-                break;
-
-            case ')':
-                if (currentChar == '^') {
-                    errorText = "Before caret only new line is allowed!";
-                } else {
-                    return;
-                }
-                break;
-
-            default:
-                errorText = currentChar == '^'
-                        ? "Before caret only new line is allowed!"
-                        : "After dollar only new line is allowed!";
-                break;
-
-        }
-
-        throw new PatternDoesNotMatchAnythingException(errorText + aCharIterator.context());
     }
 
     private Node parseGroup(int groupStartPos, GroupType currentGroupType) {
@@ -292,7 +235,12 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             switch (c) {
                 case '^':
                 case '$':
-                    verifyStartEndMarkerConsistency(c);
+                    // Whether anchors can be satisfied is decided by AnchorAnalysis, not by the parser
+                    containsAnchors = true;
+                    sbToFinal(sb, nodes);
+                    AnchorNode anchorNode = new AnchorNode(c);
+                    nodes.add(anchorNode);
+                    aNodesStartPos.put(anchorNode, aCharIterator.prevPos());
                     break;
 
                 case '[':
@@ -367,14 +315,12 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
         if (sb.isEmpty()) {
             // Repetition for the last node
             if (nodes.isEmpty()) {
-                char previousChar = aCharIterator.peek(-2);
-                if (previousChar == '^' || previousChar == '$') {
-                    throw new TokenNotQuantifiableException(previousChar + " at " + aCharIterator.context());
-                } else {
-                    throw new RgxGenParseException("Cannot repeat nothing at" + aCharIterator.context());
-                }
+                throw new RgxGenParseException("Cannot repeat nothing at" + aCharIterator.context());
             } else {
                 repeatNode = nodes.remove(nodes.size() - 1);
+                if (repeatNode instanceof AnchorNode anchorNode) {
+                    throw new TokenNotQuantifiableException(anchorNode.getPattern() + " at " + aCharIterator.context());
+                }
             }
         } else {
             // Repetition for the last character
@@ -609,7 +555,8 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             case '?' -> nodeCreator.repeat(aCharIterator.substringToCurrPos(startPos), repeatNode, 0, 1);
             case '+' -> nodeCreator.repeatMinimum(aCharIterator.substringToCurrPos(startPos), repeatNode, 1);
             case '{' -> handleRepeatInCurvyBraces(startPos, repeatNode);
-            default -> throw new RgxGenParseException("Unknown repetition character '" + c + '\'' + aCharIterator.context());
+            default ->
+                    throw new RgxGenParseException("Unknown repetition character '" + c + '\'' + aCharIterator.context());
         };
 
         aNodesStartPos.put(node, startPos);
@@ -743,5 +690,17 @@ public class DefaultTreeBuilder implements NodeTreeBuilder {
             build();
         }
         return aNode;
+    }
+
+    @Override
+    public boolean containsLookarounds() {
+        get();
+        return containsLookarounds;
+    }
+
+    @Override
+    public boolean containsAnchors() {
+        get();
+        return containsAnchors;
     }
 }

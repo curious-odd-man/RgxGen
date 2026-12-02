@@ -27,4 +27,9 @@ public enum GroupType {
     public boolean isNegative() {
         return this == NEGATIVE_LOOKAHEAD || this == NEGATIVE_LOOKBEHIND;
     }
+
+    public boolean isLookaround() {
+        return this == POSITIVE_LOOKAHEAD || this == NEGATIVE_LOOKAHEAD
+                || this == POSITIVE_LOOKBEHIND || this == NEGATIVE_LOOKBEHIND;
+    }
 }

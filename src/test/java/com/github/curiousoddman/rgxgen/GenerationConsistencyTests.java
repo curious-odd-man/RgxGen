@@ -1,9 +1,11 @@
 package com.github.curiousoddman.rgxgen;
 
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
 import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.data.TestPattern;
 import com.github.curiousoddman.rgxgen.data.TestPatternCaseInsensitive;
+import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
@@ -43,6 +46,27 @@ public class GenerationConsistencyTests {
 
     public static Stream<Arguments> getCompleteTestsPatterns() {
         return CompleteTests.getData();
+    }
+
+    public static Stream<Arguments> getCompleteTestsPatternsWithStrategies() {
+        return TestingUtilities.withNotMatchingStrategies(CompleteTests.getData());
+    }
+
+    public static Stream<Arguments> getCaseInsensitivePatternsWithStrategies() {
+        return TestingUtilities.withNotMatchingStrategies(Arrays.stream(TestPatternCaseInsensitive.values()).map(Arguments::of));
+    }
+
+    public static Stream<Arguments> getCaseSensitivePatternsWithStrategies() {
+        return TestingUtilities.withNotMatchingStrategies(Arrays.stream(TestPattern.values()).map(Arguments::of));
+    }
+
+    /**
+     * Golden file for not matching values; each not matching strategy has its own folder.
+     */
+    private static Path notMatchingFile(Path root, NotMatchingStrategy strategy, String name) throws IOException {
+        Path folder = root.resolve(TestingUtilities.notMatchingFolder(strategy));
+        Files.createDirectories(folder);
+        return folder.resolve(createFileName(name)).toAbsolutePath();
     }
 
     @BeforeAll
@@ -89,12 +113,12 @@ public class GenerationConsistencyTests {
         }
     }
 
-    @ParameterizedTest
-    @EnumSource(TestPatternCaseInsensitive.class)
-    void verifyThatAllCaseInsensitivePatternsStaysTheSameNotMatchingTest(TestPatternCaseInsensitive data) throws IOException {
+    @ParameterizedTest(name = "{1}: {0}")
+    @MethodSource("getCaseInsensitivePatternsWithStrategies")
+    void verifyThatAllCaseInsensitivePatternsStaysTheSameNotMatchingTest(TestPatternCaseInsensitive data, NotMatchingStrategy strategy) throws IOException {
         String name = data.name();
-        Path fileName = caseInsensitivePath.resolve("notmatching").resolve(createFileName(name)).toAbsolutePath();
-        RgxGenProperties properties = new RgxGenProperties();
+        Path fileName = notMatchingFile(caseInsensitivePath, strategy, name);
+        RgxGenProperties properties = TestingUtilities.withNotMatchingStrategy(new RgxGenProperties(), strategy);
         RgxGenOption.CASE_INSENSITIVE.setInProperties(properties, true);
         RgxGen rgxGen = RgxGen.parse(properties, data.getPattern());
         RandomGenerator random = newRandom(17);
@@ -117,12 +141,12 @@ public class GenerationConsistencyTests {
         }
     }
 
-    @ParameterizedTest
-    @EnumSource(TestPattern.class)
-    void verifyThatAllCaseSensitivePatternsStaysTheSameNotMatchingTest(TestPattern data) throws IOException {
+    @ParameterizedTest(name = "{1}: {0}")
+    @MethodSource("getCaseSensitivePatternsWithStrategies")
+    void verifyThatAllCaseSensitivePatternsStaysTheSameNotMatchingTest(TestPattern data, NotMatchingStrategy strategy) throws IOException {
         String name = data.name();
-        Path fileName = caseSensitivePath.resolve("notmatching").resolve(createFileName(name)).toAbsolutePath();
-        RgxGen rgxGen = RgxGen.parse(data.getPattern());
+        Path fileName = notMatchingFile(caseSensitivePath, strategy, name);
+        RgxGen rgxGen = TestingUtilities.parse(data.getPattern(), strategy);
         RandomGenerator random = newRandom(17);
         for (int i = 0; i < NUM_ITERATIONS; i++) {
             String generated = rgxGen.generateNotMatching(random);
@@ -141,7 +165,7 @@ public class GenerationConsistencyTests {
     void verifyCompletePatternsHaveDifferentNames() {
         assertDoesNotThrow(() -> {
             getCompleteTestsPatterns()
-                    .filter(arguments -> (int) arguments.get()[3] == 0)   // Seed is 0
+                    .filter(arguments -> (int) arguments.get()[2] == 0)   // Seed is 0
                     .map(arguments -> arguments.get()[0])
                     .map(Object::toString)
                     .collect(Collectors.toMap(Function.identity(), Function.identity()));
@@ -150,7 +174,7 @@ public class GenerationConsistencyTests {
 
     @ParameterizedTest(name = "{index}: {0}")
     @MethodSource("getCompleteTestsPatterns")
-    public void generateTest(String name, boolean aUseFind, String aRegex, int aSeed) throws IOException {
+    public void generateTest(String name, String aRegex, int aSeed) throws IOException {
         Path fileName = caseSensitivePath.resolve("matching").resolve(createFileName(name)).toAbsolutePath();
         RgxGen rgxGen = RgxGen.parse(aRegex);
         String generated = rgxGen.generate(newRandom(aSeed));
@@ -164,11 +188,11 @@ public class GenerationConsistencyTests {
         }
     }
 
-    @ParameterizedTest(name = "{index}: {0}")
-    @MethodSource("getCompleteTestsPatterns")
-    public void generateNotMatchingTest(String name, boolean aUseFind, String aRegex, int aSeed) throws IOException {
-        Path fileName = caseSensitivePath.resolve("notmatching").resolve(createFileName(name)).toAbsolutePath();
-        RgxGen rgxGen = RgxGen.parse(aRegex);
+    @ParameterizedTest(name = "{index}: {0} {3}")
+    @MethodSource("getCompleteTestsPatternsWithStrategies")
+    public void generateNotMatchingTest(String name, String aRegex, int aSeed, NotMatchingStrategy strategy) throws IOException {
+        Path fileName = notMatchingFile(caseSensitivePath, strategy, name);
+        RgxGen rgxGen = TestingUtilities.parse(aRegex, strategy);
         String generated = rgxGen.generateNotMatching(newRandom(aSeed));
         try {
             Files.write(fileName, singletonList(generated), StandardOpenOption.CREATE, StandardOpenOption.APPEND);

@@ -17,10 +17,7 @@ package com.github.curiousoddman.rgxgen.parsing;
 /* **************************************************************************/
 
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
-import com.github.curiousoddman.rgxgen.model.MatchType;
-import com.github.curiousoddman.rgxgen.model.RgxGenCharsDefinition;
-import com.github.curiousoddman.rgxgen.model.SymbolRange;
-import com.github.curiousoddman.rgxgen.model.UnicodeCategory;
+import com.github.curiousoddman.rgxgen.model.*;
 import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.util.chars.CharList;
 
@@ -29,7 +26,15 @@ import java.util.List;
 public interface NodeCreator {
     FinalSymbol finalSymbol(String pattern);
 
-    NotSymbol notSymbol(Node node);
+    /**
+     * Creates a zero-width lookaround node: {@code (?=...)}, {@code (?!...)}, {@code (?<=...)} or {@code (?<!...)}.
+     *
+     * @param pattern text of the lookaround including parentheses
+     * @param type    lookaround type
+     * @param body    the lookaround's body
+     * @return lookaround node
+     */
+    Node lookaround(String pattern, GroupType type, Node body);
 
     GroupRef groupRef(String pattern, int groupIndex);
 

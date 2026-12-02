@@ -62,7 +62,7 @@ public class SquareBracketsParsingTests {
     @ParameterizedTest
     @EnumSource(Data.class)
     public void parsingTest(Data data) throws IOException {
-        String prettyPrintedNodes = "";
+        String prettyPrintedNodes;
         try {
             DefaultTreeBuilder builder = new DefaultTreeBuilder(data.getPattern(), new DefaultNodeCreator(), null);
             Node node = builder.get();

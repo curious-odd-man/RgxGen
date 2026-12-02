@@ -16,15 +16,13 @@ package com.github.curiousoddman.rgxgen.visitors;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.nodes.*;
-import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.NodeTreeBuilder;
-import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultTreeBuilder;
 import com.github.curiousoddman.rgxgen.visitors.helpers.SymbolSetIndexer;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
@@ -35,21 +33,17 @@ import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.ASC
 
 public class NotMatchingGenerationVisitor extends GenerationVisitor {
     private static final SymbolRange ALL_SYMBOLS = ASCII_SYMBOL_RANGE;
-    private final NodeCreator nodeCreator;
+    private final int aMaxChoiceAttempts;
+    /**
+     * Compiled choice patterns, so that choices inside repetitions are compiled once per generated value.
+     */
+    private final Map<String, Pattern> aChoicePatterns = new HashMap<>();
 
     public NotMatchingGenerationVisitor(RandomGenerator random,
                                         Map<Integer, String> groupValues,
                                         RgxGenProperties properties) {
         super(random, groupValues, properties);
-        nodeCreator = new DefaultNodeCreator();
-    }
-
-    public NotMatchingGenerationVisitor(RandomGenerator random,
-                                        Map<Integer, String> groupValues,
-                                        RgxGenProperties properties,
-                                        NodeCreator nodeCreator) {
-        super(random, groupValues, properties);
-        this.nodeCreator = nodeCreator;
+        aMaxChoiceAttempts = RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS.getFromPropertiesOrDefault(properties);
     }
 
     public static GenerationVisitorBuilder builder() {
@@ -82,15 +76,17 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
         buildGroupsStringAndValuePrefix(groupsBuilder, valuePrefixBuilder);
 
         // Add groups values to pattern - in case there are group refs used inside the node.getPattern()
-        Pattern pattern = Pattern.compile(groupsBuilder + node.getPattern());
+        Pattern pattern = aChoicePatterns.computeIfAbsent(groupsBuilder + node.getPattern(), Pattern::compile);
         int pos = aStringBuilder.length();
         Node[] nodes = node.getNodes();
+        int attempts = 0;
+        // Regenerate while the value still matches the alternative; see RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS
         do {
             aStringBuilder.delete(pos, Integer.MAX_VALUE);
             int i = aRandom.nextInt(nodes.length);
             nodes[i].visit(this);
             // To match group values along with generated values - we need to prepend groups values before the generated
-        } while (pattern.matcher(valuePrefixBuilder + aStringBuilder.substring(pos)).matches());
+        } while (++attempts < aMaxChoiceAttempts && pattern.matcher(valuePrefixBuilder + aStringBuilder.substring(pos)).matches());
     }
 
     /**
@@ -144,15 +140,6 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
         } else {
             super.visit(node);
         }
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
-        NodeTreeBuilder builder = new DefaultTreeBuilder(node.getPattern(), nodeCreator, properties);
-        Node subNode = builder.get();
-        GenerationVisitor generationVisitor = new GenerationVisitor(aRandom, aGroupValues, properties);
-        subNode.visit(generationVisitor);
-        aStringBuilder.append(generationVisitor.getString());
     }
 
     @Override

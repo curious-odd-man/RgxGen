@@ -74,6 +74,14 @@ public class IncrementalLengthIterator implements StringIterator {
 
     @Override
     public boolean hasNext() {
+        if (aCurrentLength == 0) {
+            // The empty value (zero repetitions) was not returned yet
+            return true;
+        }
+        if (aMax >= 0 && aCurrentLength > aMax) {
+            // Only possible for max == 0: nothing after the empty value
+            return false;
+        }
         return lengthCanGrow() || hasMoreForCurrentLength();
     }
 
@@ -93,6 +101,9 @@ public class IncrementalLengthIterator implements StringIterator {
 
     @Override
     public String next() {
+        if (aMax >= 0 && aCurrentLength > aMax) {
+            throw new NoSuchElementException("No more unique values");
+        }
         if (aCurrentLength == 0) {
             ++aCurrentLength;
             return "";

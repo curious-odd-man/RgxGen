@@ -11,15 +11,16 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * These tests are the tests which require find() instead of matches() to verify the generated patter.
- * Apparently lookahead and lookbehind does not match
+ * Lookarounds are zero-width: generated values must fully match the pattern (matches(), not find()).
+ * Note: a positive lookahead at the very end (`foo(?=b)`) or a positive lookbehind at the very start (`(?<=foo)bar`)
+ * can never fully match anything - see {@code LookaroundPatterns.Unsatisfiable}.
  */
 public class LookaroundTests {
     public static Stream<Arguments> getTestData() {
         return Stream.of(
-                Arguments.of("Positive lookahead", "foo(?=b)"),
+                Arguments.of("Positive lookahead", "foo(?=b)[a-c]"),
                 Arguments.of("Negative lookahead", "foo(?!bab)"),
-                Arguments.of("Positive lookbehind", "(?<=foo)bar"),
+                Arguments.of("Positive lookbehind", "[a-c](?<=b)ar"),
                 Arguments.of("Negative lookbehind", "(?<!not)fof")
         );
     }
@@ -32,7 +33,7 @@ public class LookaroundTests {
             String s = rgxGen.generate();
             assertTrue(Pattern.compile(pattern)
                     .matcher(s)
-                    .find(), "Text: '" + s + "'does not match pattern " + pattern);
+                    .matches(), "Text: '" + s + "'does not match pattern " + pattern);
         }
     }
 
@@ -45,7 +46,7 @@ public class LookaroundTests {
             String s = stringIterator.next();
             assertTrue(Pattern.compile(pattern)
                     .matcher(s)
-                    .find(), "Text: '" + s + "'does not match pattern " + pattern);
+                    .matches(), "Text: '" + s + "'does not match pattern " + pattern);
         }
     }
 }

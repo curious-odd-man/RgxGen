@@ -5,7 +5,6 @@ import com.github.curiousoddman.rgxgen.util.chars.CharList;
 
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.github.curiousoddman.rgxgen.model.UnicodeCategoryGenerateTestBase.wrapInCurvy;

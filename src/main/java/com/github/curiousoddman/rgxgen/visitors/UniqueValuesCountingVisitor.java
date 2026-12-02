@@ -84,7 +84,7 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
             node.getNode()
                     .visit(countingVisitor);
 
-            if (node.getMax() < 0 || !countingVisitor.aCount.isPresent()) {
+            if (node.getMax() < 0 || countingVisitor.aCount.isEmpty()) {
                 aCount = Optional.empty();
             } else {
                 BigInteger currentValue = aCount.get();
@@ -103,7 +103,7 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
             for (Node child_node : node.getNodes()) {
                 Optional<BigInteger> count = countSeparately(node, child_node, aProperties);
                 applyOrSkip(v -> {
-                    if (!count.isPresent()) {
+                    if (count.isEmpty()) {
                         return Optional.empty();
                     }
 
@@ -116,11 +116,6 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
                 });
             }
         }
-    }
-
-    @Override
-    public void visit(NotSymbol node) {
-        aCount = Optional.empty();
     }
 
     @Override
@@ -140,6 +135,20 @@ public class UniqueValuesCountingVisitor implements NodeVisitor {
     public void visit(Group group) {
         group.getNode()
                 .visit(this);
+    }
+
+    @Override
+    public void visit(AnchorNode anchorNode) {
+
+    }
+
+    /**
+     * Lookarounds are zero-width, so they are counted as an empty string.
+     * With lookarounds the estimation becomes an upper bound: some of the counted values do not satisfy the lookaround.
+     */
+    @Override
+    public void visit(Lookaround node) {
+        applyOrSkip(v -> Optional.of(v.add(BigInteger.ONE)));
     }
 
     /**

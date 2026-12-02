@@ -1,5 +1,6 @@
 package com.github.curiousoddman.rgxgen;
 
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
 import com.github.curiousoddman.rgxgen.data.TestPattern;
 import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 import com.github.curiousoddman.rgxgen.visitors.GenerationVisitor;
@@ -27,12 +28,19 @@ public class CombinedRepeatableTests extends CombinedTestTemplate<TestPattern> {
     @ParameterizedTest(name = "{1}: {0}")
     @MethodSource("getPatterns")
     public void generateTest(int aSeed, TestPattern testPattern) {
-        GenerationVisitor generationVisitor = GenerationVisitor.builder()
-                .withRandom(TestingUtilities.newRandom(aSeed))
-                .get();
-        getOrCreateNode(testPattern).visit(generationVisitor);
-        boolean result = isValidGenerated(testPattern, generationVisitor.getString(), 0);
-        assertTrue(result, "Text: '" + generationVisitor.getString() + "'does not match pattern " + testPattern.getPattern());
+        String generated;
+        if (testPattern.hasLookarounds()) {
+            // Lookarounds are zero-width: the visitor ignores them and RgxGen verifies the generated values
+            generated = RgxGen.parse(testPattern.getPattern()).generate(TestingUtilities.newRandom(aSeed));
+        } else {
+            GenerationVisitor generationVisitor = GenerationVisitor.builder()
+                    .withRandom(TestingUtilities.newRandom(aSeed))
+                    .get();
+            getOrCreateNode(testPattern).visit(generationVisitor);
+            generated = generationVisitor.getString();
+        }
+        boolean result = isValidGenerated(testPattern, generated, 0);
+        assertTrue(result, "Text: '" + generated + "'does not match pattern " + testPattern.getPattern());
     }
 
     @ParameterizedTest(name = "{1}: {0}")
@@ -58,15 +66,19 @@ public class CombinedRepeatableTests extends CombinedTestTemplate<TestPattern> {
         assertFalse(result, "Text: '" + generationVisitor.getString() + "' matches pattern " + testPattern.getPattern());
     }
 
-    @ParameterizedTest(name = "{1}: {0}")
-    @MethodSource("getPatterns")
+    public static Stream<Arguments> getPatternsWithStrategies() {
+        return TestingUtilities.withNotMatchingStrategies(getPatterns());
+    }
+
+    @ParameterizedTest(name = "{1}: {0} {2}")
+    @MethodSource("getPatternsWithStrategies")
     @Timeout(5000)
-    public void repeatableNotMatchingGenerationTest(int aSeed, TestPattern testPattern) {
+    public void repeatableNotMatchingGenerationTest(int aSeed, TestPattern testPattern, NotMatchingStrategy strategy) {
         RandomGenerator rnd1 = TestingUtilities.newRandom(aSeed);
         RandomGenerator rnd2 = TestingUtilities.newRandom(aSeed);
 
-        RgxGen rgxGen_1 = RgxGen.parse(testPattern.getPattern());
-        RgxGen rgxGen_2 = RgxGen.parse(testPattern.getPattern());
+        RgxGen rgxGen_1 = TestingUtilities.parse(testPattern.getPattern(), strategy);
+        RgxGen rgxGen_2 = TestingUtilities.parse(testPattern.getPattern(), strategy);
         assertEquals(rgxGen_1.generateNotMatching(rnd1), rgxGen_2.generateNotMatching(rnd2));
     }
 }

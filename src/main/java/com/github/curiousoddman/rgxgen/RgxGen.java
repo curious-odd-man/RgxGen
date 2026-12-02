@@ -16,34 +16,69 @@ package com.github.curiousoddman.rgxgen;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.analysis.AnchorAnalysis;
+import com.github.curiousoddman.rgxgen.analysis.AnchorContexts;
+import com.github.curiousoddman.rgxgen.analysis.AnchorCounting;
+import com.github.curiousoddman.rgxgen.config.NotMatchingStrategy;
+import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
+import com.github.curiousoddman.rgxgen.iterators.FilteringStringIterator;
 import com.github.curiousoddman.rgxgen.iterators.StringIterator;
 import com.github.curiousoddman.rgxgen.nodes.Node;
 import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
 import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultTreeBuilder;
+import com.github.curiousoddman.rgxgen.parsing.dflt.PatternDoesNotMatchAnythingException;
 import com.github.curiousoddman.rgxgen.visitors.*;
 
 import java.math.BigInteger;
 import java.util.Optional;
 import java.util.Random;
 import java.util.random.RandomGenerator;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 
 /**
  * String values generator based on regular expression pattern
  */
 public class RgxGen {
+    private final String pattern;
     private final Node node;
     private final RgxGenProperties properties;
+    /**
+     * Patterns with lookarounds are generated ignoring them, then verified with {@link #verifier}.
+     */
+    private final boolean hasLookarounds;
+    private Pattern verifier;
+    /**
+     * Analysis of {@code ^} and {@code $} with the repetition ranges of the pattern; {@code null} if there are no anchors.
+     */
+    private final AnchorAnalysis patternAnchorAnalysis;
+    /**
+     * Analysis of {@code ^} and {@code $} with the repetition ranges used for random generation. Created on first use.
+     */
+    private AnchorAnalysis generationAnchorAnalysis;
+    private AnchorContexts anchorContexts;
 
     RgxGen(RgxGenProperties properties, NodeCreator nodeCreator, String pattern) {
         this.properties = properties;
         if (nodeCreator == null) {
             nodeCreator = new DefaultNodeCreator();
         }
+        this.pattern = pattern;
         DefaultTreeBuilder defaultTreeBuilder = new DefaultTreeBuilder(pattern, nodeCreator, this.properties);
         node = defaultTreeBuilder.get();
+        hasLookarounds = defaultTreeBuilder.containsLookarounds();
+        if (defaultTreeBuilder.containsAnchors() && !AnchorAnalysis.hasOnlyEdgeAnchors(node)) {
+            patternAnchorAnalysis = AnchorAnalysis.analyze(node, AnchorAnalysis.Mode.PATTERN, this.properties);
+            if (patternAnchorAnalysis.matchesNothing(node)) {
+                throw new PatternDoesNotMatchAnythingException("No value can satisfy the positions of ^ and $ in the pattern '" + pattern + "'");
+            }
+        } else {
+            // No anchors, or only `^` at the start and `$` at the end: they never restrict generation
+            patternAnchorAnalysis = null;
+        }
     }
 
     public static RgxGenBuilder forPattern(String pattern) {
@@ -78,6 +113,9 @@ public class RgxGen {
      * though actual count is only 5, because right and left part of group can yield same value
      */
     public Optional<BigInteger> getUniqueEstimation() {
+        if (patternAnchorAnalysis != null) {
+            return AnchorCounting.estimate(node, patternAnchorAnalysis, properties);
+        }
         UniqueValuesCountingVisitor v = new UniqueValuesCountingVisitor(properties);
         node.visit(v);
         return v.getEstimation();
@@ -99,9 +137,18 @@ public class RgxGen {
      * @return Iterator over unique values
      */
     public StringIterator iterateUnique() {
-        UniqueGenerationVisitor ugv = new UniqueGenerationVisitor(properties);
+        UniqueGenerationVisitor ugv = patternAnchorAnalysis == null
+                ? new UniqueGenerationVisitor(properties)
+                : new UniqueGenerationVisitor(properties, anchorContexts());
         node.visit(ugv);
-        return ugv.getUniqueStrings();
+        StringIterator uniqueStrings = ugv.getUniqueStrings();
+        // Lookarounds, and anchors whose validity depends on the context (e.g. `(a$|x){1,2}`), are verified
+        if (hasLookarounds || patternAnchorAnalysis != null) {
+            Pattern p = verifier();
+            return new FilteringStringIterator(uniqueStrings, s -> p.matcher(s).matches(),
+                    RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS.getFromPropertiesOrDefault(properties));
+        }
+        return uniqueStrings;
     }
 
     /**
@@ -121,12 +168,64 @@ public class RgxGen {
      * @return generated string.
      */
     public String generate(RandomGenerator random) {
-        GenerationVisitor gv = GenerationVisitor.builder()
-                .withRandom(random)
-                .withProperties(properties)
-                .get();
-        node.visit(gv);
-        return gv.getString();
+        if (!hasLookarounds) {
+            return generateOnce(random);
+        }
+        Pattern p = verifier();
+        int maxAttempts = lookaroundMaxAttempts();
+        for (int i = 0; i < maxAttempts; i++) {
+            String candidate = generateOnce(random);
+            if (p.matcher(candidate).matches()) {
+                return candidate;
+            }
+        }
+        throw new RgxGenGenerationException("Could not generate a value satisfying the lookarounds of '" + pattern + "' in " + maxAttempts
+                + " attempts. The lookarounds might be contradictory, or too restrictive - consider increasing "
+                + "RgxGenOption.LOOKAROUND_MAX_ATTEMPTS.");
+    }
+
+    private String generateOnce(RandomGenerator random) {
+        if (patternAnchorAnalysis == null) {
+            GenerationVisitor gv = GenerationVisitor.builder()
+                    .withRandom(random)
+                    .withProperties(properties)
+                    .get();
+            node.visit(gv);
+            return gv.getString();
+        }
+        AnchorAnalysis anchors = generationAnchorAnalysis();
+        int maxRestarts = Math.max(1, RgxGenOption.ANCHOR_MAX_RESTARTS.getFromPropertiesOrDefault(properties));
+        for (int i = 0; i < maxRestarts; i++) {
+            GenerationVisitor gv = GenerationVisitor.builder()
+                    .withRandom(random)
+                    .withProperties(properties)
+                    .withAnchorAnalysis(anchors)
+                    .get();
+            try {
+                node.visit(gv);
+            } catch (GenerationVisitor.DeadEndException e) {
+                continue;
+            }
+            assert gv.isAnchorStateConsistent() : "Anchor state is inconsistent with generated value '" + gv.getString() + '\'';
+            return gv.getString();
+        }
+        throw new RgxGenGenerationException("Could not generate a value satisfying ^ and $ in '" + pattern + "'. "
+                + "Check the repetition configuration (GENERATION_MINIMUM_REPETITION, INFINITE_PATTERN_REPETITION) "
+                + "or increase RgxGenOption.ANCHOR_MAX_RESTARTS.");
+    }
+
+    private AnchorContexts anchorContexts() {
+        if (anchorContexts == null) {
+            anchorContexts = AnchorContexts.compute(node, patternAnchorAnalysis);
+        }
+        return anchorContexts;
+    }
+
+    private AnchorAnalysis generationAnchorAnalysis() {
+        if (generationAnchorAnalysis == null) {
+            generationAnchorAnalysis = AnchorAnalysis.analyze(node, AnchorAnalysis.Mode.GENERATION, properties);
+        }
+        return generationAnchorAnalysis;
     }
 
     /**
@@ -146,11 +245,94 @@ public class RgxGen {
      * @return generated string.
      */
     public String generateNotMatching(RandomGenerator random) {
+        if (!hasLookarounds && !isJavaVerificationReliable()) {
+            return generateNotMatchingOnce(random);
+        }
+        Pattern p = verifier();
+        // One budget of attempts, spent in phases: lookaround violations, then near misses, then INVERT
+        int maxAttempts = RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
+        int lookaroundViolationAttempts = hasLookarounds
+                ? RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS.getFromPropertiesOrDefault(properties)
+                : 0;
+        int nearMissAttempts = RgxGenOption.NOT_MATCHING_STRATEGY.getFromPropertiesOrDefault(properties) == NotMatchingStrategy.NEAR_MISS
+                ? RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS.getFromPropertiesOrDefault(properties)
+                : 0;
+        for (int i = 0; i < maxAttempts; i++) {
+            String candidate;
+            if (i < lookaroundViolationAttempts) {
+                // Generated ignoring the lookarounds: if it fails verification, everything but a lookaround matches
+                candidate = generateOnce(random);
+            } else if (i - lookaroundViolationAttempts < nearMissAttempts) {
+                candidate = generateNearMissOnce(random).orElseGet(() -> generateNotMatchingOnce(random));
+            } else {
+                candidate = generateNotMatchingOnce(random);
+            }
+            if (!p.matcher(candidate).matches()) {
+                return candidate;
+            }
+        }
+        throw new RgxGenGenerationException("Could not generate a value not matching '" + pattern + "' in " + maxAttempts
+                + " attempts - consider increasing RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS.");
+    }
+
+    /**
+     * Java's verdict equals RgxGen's only if Java can compile the pattern and no option changes what character classes mean.
+     */
+    private boolean isJavaVerificationReliable() {
+        if (RgxGenOption.DOT_MATCHES_ONLY.getFromProperties(properties).isPresent()
+                || RgxGenOption.WHITESPACE_DEFINITION.getFromProperties(properties).isPresent()) {
+            return false;
+        }
+        try {
+            verifier();
+            return true;
+        } catch (RgxGenGenerationException e) {
+            return false;
+        }
+    }
+
+    private Optional<String> generateNearMissOnce(RandomGenerator random) {
+        try {
+            return NearMissGenerator.generate(node, random, properties, patternAnchorAnalysis == null ? null : generationAnchorAnalysis());
+        } catch (GenerationVisitor.DeadEndException e) {
+            return Optional.empty();
+        }
+    }
+
+    private String generateNotMatchingOnce(RandomGenerator random) {
         GenerationVisitor nmgv = NotMatchingGenerationVisitor.builder()
                 .withRandom(random)
+                .withProperties(properties)
                 .get();
         node.visit(nmgv);
         return nmgv.getString();
+    }
+
+    private int lookaroundMaxAttempts() {
+        return RgxGenOption.LOOKAROUND_MAX_ATTEMPTS.getFromPropertiesOrDefault(properties);
+    }
+
+    /**
+     * @return java.util.regex pattern used to verify generated values of patterns with lookarounds
+     */
+    private Pattern verifier() {
+        if (verifier == null) {
+            int flags = 0;
+            if (RgxGenOption.CASE_INSENSITIVE.getFromPropertiesOrDefault(properties)) {
+                flags |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+            }
+            if (RgxGenOption.DOT_MATCHES_ONLY.getFromProperties(properties).isPresent()) {
+                // User explicitly defined what '.' generates - do not reject line terminators chosen by the user
+                flags |= Pattern.DOTALL;
+            }
+            try {
+                verifier = Pattern.compile(pattern, flags);
+            } catch (PatternSyntaxException e) {
+                throw new RgxGenGenerationException("Pattern with lookarounds or anchors must be a valid java.util.regex pattern to verify generated values: "
+                        + e.getMessage());
+            }
+        }
+        return verifier;
     }
 
     public void visit(NodeVisitor customVisitor) {

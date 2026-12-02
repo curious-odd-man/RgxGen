@@ -2,7 +2,6 @@ package com.github.curiousoddman.rgxgen.data;
 
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.model.UnicodeCategory;
-import com.github.curiousoddman.rgxgen.nodes.*;
 import com.github.curiousoddman.rgxgen.testutil.TestingUtilities;
 
 import java.math.BigInteger;
@@ -12,10 +11,9 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import static com.github.curiousoddman.rgxgen.model.SymbolRange.range;
 import static com.github.curiousoddman.rgxgen.model.UnicodeCategory.DECIMAL_DIGIT_NUMBER;
 import static com.github.curiousoddman.rgxgen.model.UnicodeCategoryConstants.BASIC_LATIN_LOWERCASE_LATIN_ALPHABET;
-import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.*;
+import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.makeAsciiCharacterArray;
 import static java.util.Arrays.asList;
 
 
@@ -169,20 +167,22 @@ public enum TestPattern implements DataInterface {
         setInfinite();
     }},
     //-----------------------------------------------------------------------------------------------------------------------------------------
-    POSITIVE_LOOKAHEAD("foo(?=bar)"
+    // Lookarounds are zero-width: `foo(?=bar)` alone can never fully match anything, so the lookahead is followed by text
+    POSITIVE_LOOKAHEAD("foo(?=bar)[abr]{3}"
     ),
     //-----------------------------------------------------------------------------------------------------------------------------------------
     NEGATIVE_LOOKAHEAD("foo(?!bar)"
     ) {{
-        setInfinite();
+        setAllUniqueValues("foo");
     }},
     //-----------------------------------------------------------------------------------------------------------------------------------------
-    POSITIVE_LOOKBEHIND("(?<=foo)bar"
+    // `(?<=foo)bar` alone can never fully match anything, so the lookbehind is preceded by text
+    POSITIVE_LOOKBEHIND("[fo]{3}(?<=foo)bar"
     ),
     //-----------------------------------------------------------------------------------------------------------------------------------------
     NEGATIVE_LOOKBEHIND("(?<!not)foo"
     ) {{
-        setInfinite();
+        setAllUniqueValues("foo");
     }},
     //-----------------------------------------------------------------------------------------------------------------------------------------
     CHOICE_CAPTURED("(a|b)\\1"
@@ -303,6 +303,7 @@ public enum TestPattern implements DataInterface {
     BigInteger aEstimatedCount;
     List<String> aAllUniqueValues;
     boolean aIsUsableWithJavaPattern;
+
     TestPattern(String pattern) {
         aPattern = pattern;
         aEstimatedCount = TestingUtilities.BIG_INTEGER_MINUS_ONE;
@@ -364,11 +365,13 @@ public enum TestPattern implements DataInterface {
         return aAllUniqueValues != null;
     }
 
-    public boolean useFindForMatching() {
-        return this == POSITIVE_LOOKAHEAD
-                || this == NEGATIVE_LOOKAHEAD
-                || this == POSITIVE_LOOKBEHIND
-                || this == NEGATIVE_LOOKBEHIND;
+    /**
+     * Lookarounds are verified by {@link com.github.curiousoddman.rgxgen.RgxGen}, not by the generation visitors.
+     *
+     * @return true if the pattern contains a lookaround
+     */
+    public boolean hasLookarounds() {
+        return aPattern.contains("(?=") || aPattern.contains("(?!") || aPattern.contains("(?<=") || aPattern.contains("(?<!");
     }
 
     public boolean isUsableWithJavaPattern() {

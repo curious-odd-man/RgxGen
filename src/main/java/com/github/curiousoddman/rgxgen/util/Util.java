@@ -129,11 +129,6 @@ public final class Util {
      * In terms of sets = invertedRanges and invertedCharacters = allCharacterRange - symbols and symbolRanges
      * i.e. in invertedRanges and invertedCharacters are all characters that are not in symbols and symbolRanges
      *
-     * @param symbolRanges
-     * @param symbols
-     * @param allCharactersRange
-     * @param invertedRanges
-     * @param invertedCharacters
      */
     public static void invertSymbolsAndRanges(List<SymbolRange> symbolRanges,
                                               CharList symbols,
