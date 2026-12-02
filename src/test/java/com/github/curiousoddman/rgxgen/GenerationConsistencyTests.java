@@ -165,7 +165,7 @@ public class GenerationConsistencyTests {
     void verifyCompletePatternsHaveDifferentNames() {
         assertDoesNotThrow(() -> {
             getCompleteTestsPatterns()
-                    .filter(arguments -> (int) arguments.get()[3] == 0)   // Seed is 0
+                    .filter(arguments -> (int) arguments.get()[2] == 0)   // Seed is 0
                     .map(arguments -> arguments.get()[0])
                     .map(Object::toString)
                     .collect(Collectors.toMap(Function.identity(), Function.identity()));
@@ -174,7 +174,7 @@ public class GenerationConsistencyTests {
 
     @ParameterizedTest(name = "{index}: {0}")
     @MethodSource("getCompleteTestsPatterns")
-    public void generateTest(String name, boolean aUseFind, String aRegex, int aSeed) throws IOException {
+    public void generateTest(String name, String aRegex, int aSeed) throws IOException {
         Path fileName = caseSensitivePath.resolve("matching").resolve(createFileName(name)).toAbsolutePath();
         RgxGen rgxGen = RgxGen.parse(aRegex);
         String generated = rgxGen.generate(newRandom(aSeed));
@@ -188,9 +188,9 @@ public class GenerationConsistencyTests {
         }
     }
 
-    @ParameterizedTest(name = "{index}: {0} {4}")
+    @ParameterizedTest(name = "{index}: {0} {3}")
     @MethodSource("getCompleteTestsPatternsWithStrategies")
-    public void generateNotMatchingTest(String name, boolean aUseFind, String aRegex, int aSeed, NotMatchingStrategy strategy) throws IOException {
+    public void generateNotMatchingTest(String name, String aRegex, int aSeed, NotMatchingStrategy strategy) throws IOException {
         Path fileName = notMatchingFile(caseSensitivePath, strategy, name);
         RgxGen rgxGen = TestingUtilities.parse(aRegex, strategy);
         String generated = rgxGen.generateNotMatching(newRandom(aSeed));

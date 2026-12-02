@@ -365,11 +365,6 @@ public enum TestPattern implements DataInterface {
         return aAllUniqueValues != null;
     }
 
-    public boolean useFindForMatching() {
-        // Lookarounds are zero-width since 4.0, all generated values must fully match
-        return false;
-    }
-
     /**
      * Lookarounds are verified by {@link com.github.curiousoddman.rgxgen.RgxGen}, not by the generation visitors.
      *
