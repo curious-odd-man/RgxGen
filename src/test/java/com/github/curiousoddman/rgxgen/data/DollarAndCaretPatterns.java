@@ -30,11 +30,6 @@ public class DollarAndCaretPatterns {
         public Path rootPath() {
             return Path.of("testdata/matches-nothing");
         }
-
-        @Override
-        public String extension() {
-            return ".txt";
-        }
     }
 
     public enum EdgeCasesPotentialTrouble implements FileTestUtils {
@@ -54,11 +49,6 @@ public class DollarAndCaretPatterns {
         @Override
         public Path rootPath() {
             return Path.of("testdata/edge-cases");
-        }
-
-        @Override
-        public String extension() {
-            return ".txt";
         }
     }
 
@@ -151,11 +141,6 @@ public class DollarAndCaretPatterns {
         @Override
         public Path rootPath() {
             return Path.of("testdata/optimizable");
-        }
-
-        @Override
-        public String extension() {
-            return ".txt";
         }
     }
 }

@@ -14,10 +14,8 @@ public interface FileTestUtils {
 
     Path rootPath();
 
-    String extension();
-
     default Path getExpectedFilePath(String suffix) {
-        String resolvablePath = name() + suffix + (suffix.contains(".") ? "" : extension());
+        String resolvablePath = name() + suffix + (suffix.contains(".") ? "" : ".txt");
         Path path = rootPath().resolve(resolvablePath);
         try {
             Files.createDirectories(path.getParent());
