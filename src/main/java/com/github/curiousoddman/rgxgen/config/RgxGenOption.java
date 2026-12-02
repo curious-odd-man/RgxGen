@@ -96,8 +96,8 @@ public class RgxGenOption<T> {
     public static final RgxGenOption<List<WhitespaceChar>> WHITESPACE_DEFINITION = new RgxGenOption<>("whitespace.matches", Arrays.asList(WhitespaceChar.SPACE, WhitespaceChar.TAB));
 
     /**
-     * Maximum number of times a single generation is restarted when the {@code ^} and {@code $} anchors cannot be
-     * satisfied on the path chosen so far.
+     * Maximum number of times a single generation is reattempted when the {@code ^} and {@code $} anchors cannot be
+     * satisfied in generated value.
      * <p>
      * For patterns with {@code ^} or {@code $} in the middle, RgxGen only chooses alternatives and repetition counts that
      * can still produce a matching value, so a restart is rarely needed. It is needed when a choice cannot be steered,
