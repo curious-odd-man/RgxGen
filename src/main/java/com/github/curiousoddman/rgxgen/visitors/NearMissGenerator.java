@@ -46,10 +46,6 @@ import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.ASC
  * The result is a candidate only: the caller verifies that it does not match the whole pattern.
  */
 public final class NearMissGenerator implements GenerationRecorder {
-    /**
-     * Repetitions with a larger maximum are not broken by repeating one more time: the value would become huge.
-     */
-    private static final int MAX_REPETITIONS_TO_EXCEED = 1000;
     private static final SymbolRange PRINTABLE = ASCII_SYMBOL_RANGE;
 
     private record BreakPoint(Node node, int start, int end, int[] bounds) {
@@ -92,7 +88,7 @@ public final class NearMissGenerator implements GenerationRecorder {
     public void repeat(Repeat node, int[] bounds) {
         int count = bounds.length - 1;
         boolean canRemove = count == node.getMin() && count > 0;
-        boolean canAdd = count == node.getMax() && count > 0 && node.getMax() <= MAX_REPETITIONS_TO_EXCEED;
+        boolean canAdd = count == node.getMax() && count > 0;
         if (canRemove || canAdd) {
             aBreakPoints.add(new BreakPoint(node, bounds[0], bounds[count], bounds));
         }
@@ -141,7 +137,7 @@ public final class NearMissGenerator implements GenerationRecorder {
         int[] bounds = point.bounds();
         int count = bounds.length - 1;
         boolean canRemove = count == repeat.getMin();
-        boolean canAdd = count == repeat.getMax() && repeat.getMax() <= MAX_REPETITIONS_TO_EXCEED;
+        boolean canAdd = count == repeat.getMax();
         int iteration = aRandom.nextInt(count);
         int from = bounds[iteration];
         int to = bounds[iteration + 1];

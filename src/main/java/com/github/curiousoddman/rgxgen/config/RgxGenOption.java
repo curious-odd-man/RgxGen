@@ -96,8 +96,8 @@ public class RgxGenOption<T> {
     public static final RgxGenOption<List<WhitespaceChar>> WHITESPACE_DEFINITION = new RgxGenOption<>("whitespace.matches", Arrays.asList(WhitespaceChar.SPACE, WhitespaceChar.TAB));
 
     /**
-     * Maximum number of times a single generation is reattempted when the {@code ^} and {@code $} anchors cannot be
-     * satisfied in generated value.
+     * Maximum number of times a single generation is restarted when the {@code ^} and {@code $} anchors cannot be
+     * satisfied on the path chosen so far.
      * <p>
      * For patterns with {@code ^} or {@code $} in the middle, RgxGen only chooses alternatives and repetition counts that
      * can still produce a matching value, so a restart is rarely needed. It is needed when a choice cannot be steered,
@@ -152,6 +152,25 @@ public class RgxGenOption<T> {
      * @defaultValue {@link NotMatchingStrategy#NEAR_MISS}
      */
     public static final RgxGenOption<NotMatchingStrategy> NOT_MATCHING_STRATEGY = new RgxGenOption<>("generation.not.matching.strategy", NotMatchingStrategy.NEAR_MISS);
+
+    /**
+     * {@link NotMatchingStrategy#INVERT}: how many times an alternative ({@code a|b|c}) is regenerated while its value
+     * still matches the alternative.
+     * <p>
+     * {@code INVERT} breaks an alternative by generating a not matching value of a random branch and checking it against
+     * the whole alternative, e.g. for {@code (\d|[a-z])} the inverted {@code \d} might produce {@code k}, which still
+     * matches {@code [a-z]}, so another value is generated. Some alternatives match every value of the generated length,
+     * such as {@code (\s|\S)}: no attempt can succeed, so after this many attempts the last value is kept and the
+     * verification of the whole value (see {@link #NOT_MATCHING_MAX_ATTEMPTS}) decides. A higher value finds a not
+     * matching branch more often in nested alternatives, at the cost of time on alternatives that always match.
+     * Before 4.0 there was no limit, and such alternatives never finished.
+     * <p>
+     * Applies to {@code INVERT} values only, which includes the fallback of {@link NotMatchingStrategy#NEAR_MISS}.
+     * Values below 1 are treated as 1.
+     *
+     * @defaultValue 100
+     */
+    public static final RgxGenOption<Integer> NOT_MATCHING_CHOICE_ATTEMPTS = new RgxGenOption<>("generation.not.matching.choice.attempts", 100);
 
     /**
      * {@link NotMatchingStrategy#NEAR_MISS}: how many of the {@link #NOT_MATCHING_MAX_ATTEMPTS} attempts break one part

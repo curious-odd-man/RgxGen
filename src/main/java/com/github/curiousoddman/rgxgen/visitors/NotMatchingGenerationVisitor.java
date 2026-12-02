@@ -16,11 +16,10 @@ package com.github.curiousoddman.rgxgen.visitors;
    limitations under the License.
 /* **************************************************************************/
 
+import com.github.curiousoddman.rgxgen.config.RgxGenOption;
 import com.github.curiousoddman.rgxgen.config.RgxGenProperties;
 import com.github.curiousoddman.rgxgen.model.SymbolRange;
 import com.github.curiousoddman.rgxgen.nodes.*;
-import com.github.curiousoddman.rgxgen.parsing.NodeCreator;
-import com.github.curiousoddman.rgxgen.parsing.dflt.DefaultNodeCreator;
 import com.github.curiousoddman.rgxgen.visitors.helpers.SymbolSetIndexer;
 
 import java.util.HashMap;
@@ -34,12 +33,7 @@ import static com.github.curiousoddman.rgxgen.parsing.dflt.ConstantsProvider.ASC
 
 public class NotMatchingGenerationVisitor extends GenerationVisitor {
     private static final SymbolRange ALL_SYMBOLS = ASCII_SYMBOL_RANGE;
-    /**
-     * Attempts to generate an alternative that does not match its choice. Some choices match every value of the generated
-     * length, e.g. {@code (\s|\S)}: then the last attempt is kept, and {@code RgxGen} verifies the whole value.
-     */
-    private static final int MAX_CHOICE_ATTEMPTS = 100;
-    private final NodeCreator nodeCreator;
+    private final int aMaxChoiceAttempts;
     /**
      * Compiled choice patterns, so that choices inside repetitions are compiled once per generated value.
      */
@@ -49,15 +43,7 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
                                         Map<Integer, String> groupValues,
                                         RgxGenProperties properties) {
         super(random, groupValues, properties);
-        nodeCreator = new DefaultNodeCreator();
-    }
-
-    public NotMatchingGenerationVisitor(RandomGenerator random,
-                                        Map<Integer, String> groupValues,
-                                        RgxGenProperties properties,
-                                        NodeCreator nodeCreator) {
-        super(random, groupValues, properties);
-        this.nodeCreator = nodeCreator;
+        aMaxChoiceAttempts = RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS.getFromPropertiesOrDefault(properties);
     }
 
     public static GenerationVisitorBuilder builder() {
@@ -94,12 +80,13 @@ public class NotMatchingGenerationVisitor extends GenerationVisitor {
         int pos = aStringBuilder.length();
         Node[] nodes = node.getNodes();
         int attempts = 0;
+        // Regenerate while the value still matches the alternative; see RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS
         do {
             aStringBuilder.delete(pos, Integer.MAX_VALUE);
             int i = aRandom.nextInt(nodes.length);
             nodes[i].visit(this);
             // To match group values along with generated values - we need to prepend groups values before the generated
-        } while (++attempts < MAX_CHOICE_ATTEMPTS && pattern.matcher(valuePrefixBuilder + aStringBuilder.substring(pos)).matches());
+        } while (++attempts < aMaxChoiceAttempts && pattern.matcher(valuePrefixBuilder + aStringBuilder.substring(pos)).matches());
     }
 
     /**

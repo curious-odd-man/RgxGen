@@ -219,6 +219,10 @@ Things to keep in mind:
 | `NEAR_MISS` (default) | Generate a matching value, then break exactly one part of it    | `2024-1-05`, `2024-1x-05`       |
 | `INVERT`              | Break every part of the pattern (the only behaviour before 4.0) | `@m[G].nYq>`                    |
 
+`INVERT` regenerates an alternative (`a|b`) whose value still matches it, up to
+`RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS` (default 100) times. Alternatives that match everything, such as `(\s|\S)`,
+are kept as they are, and the other parts of the pattern have to be broken.
+
 `NEAR_MISS` breaks one of: a character class (one character outside the class, or the character removed), a literal or
 back reference (one character replaced, removed or inserted), a repetition (one repetition too few or too many), an
 anchor

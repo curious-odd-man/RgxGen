@@ -302,6 +302,7 @@ public class RgxGen {
     private String generateNotMatchingOnce(RandomGenerator random) {
         GenerationVisitor nmgv = NotMatchingGenerationVisitor.builder()
                 .withRandom(random)
+                .withProperties(properties)
                 .get();
         node.visit(nmgv);
         return nmgv.getString();

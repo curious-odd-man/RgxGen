@@ -66,6 +66,27 @@ public class NearMissGenerationTests {
         assertTrue(wrongPartCount > 0, "No value with one part too few or too many");
     }
 
+    /**
+     * A repetition at its maximum is broken by one more repetition, however large the maximum is.
+     */
+    @Test
+    void largeRepetitionGetsOneMoreTest() {
+        String pattern = "(ab){1200}";
+        Pattern compiled = Pattern.compile(pattern);
+        Pattern oneMore = Pattern.compile("(ab){1201}");
+        RgxGen rgxGen = TestingUtilities.parse(pattern, NotMatchingStrategy.NEAR_MISS);
+        Random random = new Random(12);
+        int oneMoreCount = 0;
+        for (int i = 0; i < 100; i++) {
+            String value = rgxGen.generateNotMatching(random);
+            assertFalse(compiled.matcher(value).matches(), () -> "'" + value + "' matches " + pattern);
+            if (oneMore.matcher(value).matches()) {
+                oneMoreCount++;
+            }
+        }
+        assertTrue(oneMoreCount > 0, "No value repeats one more time");
+    }
+
     @Test
     void caseInsensitiveNearMissTest() {
         String pattern = "[a-c]{2}x";

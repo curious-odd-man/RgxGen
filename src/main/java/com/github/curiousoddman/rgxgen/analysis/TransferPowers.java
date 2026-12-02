@@ -30,6 +30,14 @@ import java.util.random.RandomGenerator;
  * unbounded one), is therefore answered from a short table.
  */
 public final class TransferPowers {
+    /**
+     * {@link #pickFeasible} draws this many random counts before scanning for the smallest feasible one. Not an option:
+     * both ways return a valid count. The scan is practically only reached when very few counts of the range are feasible
+     * (with 1 feasible count in 200, in under 1% of the picks), so it only affects how counts are distributed in such
+     * rare cases, never whether values match.
+     */
+    private static final int RANDOM_PICK_ATTEMPTS = 1_000;
+
     private final List<Transfer> aPowers = new ArrayList<>();
     private final int aPrefix;
     private final int aCycle;
@@ -108,7 +116,7 @@ public final class TransferPowers {
     public int pickFeasible(RandomGenerator random, int min, int max, AnchorState from, int needMask) {
         long range = (long) max - min + 1;
         // Uniform rejection sampling: exactly uniform over the feasible counts
-        for (int attempt = 0; attempt < 1_000; attempt++) {
+        for (int attempt = 0; attempt < RANDOM_PICK_ATTEMPTS; attempt++) {
             int k = (int) (min + random.nextLong(range));
             if (feasible(k, from, needMask)) {
                 return k;

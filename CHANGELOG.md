@@ -49,6 +49,7 @@
 | `RgxGenOption.NOT_MATCHING_MAX_ATTEMPTS`                  | `generation.not.matching.max.attempts`                  | 1000        |
 | `RgxGenOption.NOT_MATCHING_NEAR_MISS_ATTEMPTS`            | `generation.not.matching.near.miss.attempts`            | 100         |
 | `RgxGenOption.NOT_MATCHING_LOOKAROUND_VIOLATION_ATTEMPTS` | `generation.not.matching.lookaround.violation.attempts` | 10          |
+| `RgxGenOption.NOT_MATCHING_CHOICE_ATTEMPTS`               | `generation.not.matching.choice.attempts`               | 100         |
 | `RgxGenOption.LOOKAROUND_MAX_ATTEMPTS`                    | `generation.lookaround.max.attempts`                    | 1000        |
 | `RgxGenOption.ANCHOR_MAX_RESTARTS`                        | `generation.anchor.max.restarts`                        | 100         |
 | `RgxGenOption.UNIQUE_MAX_CONSECUTIVE_REJECTIONS`          | `generation.unique.max.rejections`                      | 10000       |
@@ -78,8 +79,12 @@ These affect only code that implements RgxGen's extension interfaces, i.e. a cus
 ### Bug fixes
 
 * `generateNotMatching()` hung on patterns with a choice that matches every character, such as `(\s|\S)` (e.g. an
-  HTML tags pattern). It was also slow on choices inside repetitions, because their pattern was compiled for every
+  HTML tags pattern). Such a choice is now regenerated at most `NOT_MATCHING_CHOICE_ATTEMPTS` times. It was also slow on
+  choices inside repetitions, because their pattern was compiled for every
   repetition.
+* Not matching values (`INVERT`, the only strategy before 4.0) ignored all configuration options, e.g.
+  `CASE_INSENSITIVE`, `INFINITE_PATTERN_REPETITION` and `GENERATION_MINIMUM_REPETITION`. With `CASE_INSENSITIVE`,
+  `INVERT` values therefore differ from 3.x for the same seed.
 * Unique iteration of zero repetitions also returned one repetition: `ab{0}` iterated `a` and `ab`.
 * Unique iteration of `^` threw `IndexOutOfBoundsException`, and `^$` produced no value.
 
