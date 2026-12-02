@@ -18,12 +18,12 @@ public class InfiniteGenerateTests {
 
     public static Stream<Arguments> data() {
         return Stream.of(
-                Arguments.of("a*", false),
-                Arguments.of("aa+", false),
-                Arguments.of("a.*", false),
-                Arguments.of("a+", false),
-                Arguments.of("za*", false),
-                Arguments.of("za+", false)
+                Arguments.of("a*"),
+                Arguments.of("aa+"),
+                Arguments.of("a.*"),
+                Arguments.of("a+"),
+                Arguments.of("za*"),
+                Arguments.of("za+")
         );
     }
 
@@ -42,26 +42,19 @@ public class InfiniteGenerateTests {
 
     @ParameterizedTest
     @MethodSource("data")
-    public void generateTest(String aRegex,
-                             boolean aUseFind) {
+    public void generateTest(String aRegex) {
         Pattern p = Pattern.compile(aRegex);
         RgxGen rgxGen = RgxGen.parse(aRegex);
         for (int i = 0; i < ITERATIONS; i++) {
             String s = rgxGen.generate();
-            if (aUseFind) {
-                assertTrue(p.matcher(s)
-                        .find(), s);
-            } else {
-                assertTrue(p.matcher(s)
-                        .matches(), s);
-            }
+            assertTrue(p.matcher(s)
+                    .matches(), s);
         }
     }
 
     @ParameterizedTest
     @MethodSource("data")
-    public void aLotOfValuesAvailableTest(String aRegex,
-                                          boolean aUseFind) {
+    public void aLotOfValuesAvailableTest(String aRegex) {
         Pattern p = Pattern.compile(aRegex);
         RgxGen rgxGen = RgxGen.parse(aRegex);
         StringIterator stringIterator = rgxGen.iterateUnique();
@@ -70,13 +63,8 @@ public class InfiniteGenerateTests {
         for (int i = 0; i < ITERATIONS; i++) {
             String next = stringIterator.next();
             assertTrue(stringIterator.hasNext());
-            if (aUseFind) {
-                assertTrue(p.matcher(next)
-                        .find(), next);
-            } else {
-                assertTrue(p.matcher(next)
-                        .matches(), next);
-            }
+            assertTrue(p.matcher(next)
+                    .matches(), next);
             assertFalse(set.contains(next), "Duplicate value: " + next);
             set.add(next);
         }
