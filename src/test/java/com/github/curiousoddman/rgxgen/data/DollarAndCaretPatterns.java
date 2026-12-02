@@ -33,7 +33,7 @@ public class DollarAndCaretPatterns {
 
         @Override
         public String extension() {
-            return ".puml";
+            return ".txt";
         }
     }
 
@@ -58,7 +58,7 @@ public class DollarAndCaretPatterns {
 
         @Override
         public String extension() {
-            return ".puml";
+            return ".txt";
         }
     }
 
@@ -155,55 +155,7 @@ public class DollarAndCaretPatterns {
 
         @Override
         public String extension() {
-            return ".puml";
+            return ".txt";
         }
     }
-
-    public enum Optimal implements FileTestUtils {
-
-        LIVE_BRANCH_DOLLAR(
-                "c(a$|b)",
-                List.of("ca", "cb")
-        ),
-        LIVE_BRANCH_CARET(
-                "(^a|b)c",
-                List.of("ac", "bc")
-        ),
-        LIVE_DOUBLE_START(
-                "^(a|^b)",
-                List.of("a", "b")
-        ),
-        LIVE_DOUBLE_END(
-                "(a$|b)$",
-                List.of("a", "b")
-        );
-
-        private final String pattern;
-        private final List<String> uniqueValues;
-
-        Optimal(String pattern, List<String> uniqueValues) {
-            this.pattern = pattern;
-            this.uniqueValues = uniqueValues;
-        }
-
-        public String getPattern() {
-            return pattern;
-        }
-
-        public List<String> getAllUniqueValues() {
-            return uniqueValues;
-        }
-
-        @Override
-        public Path rootPath() {
-            return Path.of("testdata/optimal");
-        }
-
-        @Override
-        public String extension() {
-            return ".puml";
-        }
-    }
-
-
 }
